@@ -1,0 +1,3 @@
+// Public entry point for the core rules. Each feature folder
+// (pins, ghosts, aggression, alerts, sync) gets exported from here.
+export {};

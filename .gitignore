@@ -1,0 +1,7 @@
+node_modules/
+coverage/
+dist/
+.expo/
+.env
+.env.*
+!.env.example
