@@ -6,6 +6,8 @@ export interface MapLayerProps {
   /** Where the map looks. Leave out to use the provider's default view. */
   region?: Region;
   showsUserLocation: boolean;
+  /** false freezes panning and zooming, e.g. while the radial menu is open. */
+  interactive?: boolean;
 }
 
 /**
@@ -13,7 +15,7 @@ export interface MapLayerProps {
  * Today it's react-native-maps with the platform default (Apple Maps on iPhone).
  * Switching to Google later means changing this file, not the screens.
  */
-export function MapLayer({ region, showsUserLocation }: MapLayerProps) {
+export function MapLayer({ region, showsUserLocation, interactive = true }: MapLayerProps) {
   return (
     <MapView
       testID="map"
@@ -22,6 +24,10 @@ export function MapLayer({ region, showsUserLocation }: MapLayerProps) {
       showsUserLocation={showsUserLocation}
       showsMyLocationButton={false}
       toolbarEnabled={false}
+      scrollEnabled={interactive}
+      zoomEnabled={interactive}
+      rotateEnabled={interactive}
+      pitchEnabled={interactive}
     />
   );
 }
