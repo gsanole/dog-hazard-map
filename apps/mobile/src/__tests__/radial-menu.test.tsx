@@ -9,6 +9,7 @@ const mid = { x: 375, y: 667 };
 
 const grantedService: LocationService = {
   requestPermission: jest.fn().mockResolvedValue('granted'),
+  getLastKnownPosition: jest.fn().mockResolvedValue(null),
   getCurrentPosition: jest.fn().mockResolvedValue({ latitude: 43, longitude: -88, accuracyMeters: 5 }),
 };
 
