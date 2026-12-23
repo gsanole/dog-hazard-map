@@ -9,7 +9,10 @@ export interface UserLocation {
   position: Coordinates | null;
 }
 
-/** Asks for location permission once, then reads the current position. */
+/**
+ * Asks for location permission once. If allowed, shows the phone's last known
+ * position straight away, then switches to a fresh GPS fix when it arrives.
+ */
 export function useUserLocation(): UserLocation {
   const service = useLocationService();
   const [state, setState] = useState<UserLocation>({ permission: null, position: null });
@@ -23,9 +26,13 @@ export function useUserLocation(): UserLocation {
       setState({ permission, position: null });
       if (permission !== 'granted') return;
 
-      const position = await service.getCurrentPosition();
+      const lastKnown = await service.getLastKnownPosition();
       if (cancelled) return;
-      setState({ permission, position });
+      if (lastKnown) setState({ permission, position: lastKnown });
+
+      const fresh = await service.getCurrentPosition();
+      if (cancelled || !fresh) return;
+      setState({ permission, position: fresh });
     })();
 
     return () => {

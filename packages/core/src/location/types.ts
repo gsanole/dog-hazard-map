@@ -19,5 +19,11 @@ export type LocationPermission = 'granted' | 'denied';
  */
 export interface LocationService {
   requestPermission(): Promise<LocationPermission>;
+  /**
+   * Where the phone last saw you, cached by the OS. Instant, but may be stale
+   * or less accurate. null if the phone has nothing cached.
+   */
+  getLastKnownPosition(): Promise<Coordinates | null>;
+  /** A fresh fix from GPS. Accurate, but can take a few seconds. null if none. */
   getCurrentPosition(): Promise<Coordinates | null>;
 }
