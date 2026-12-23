@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react-native';
+import { screen, waitFor } from '@testing-library/react-native';
 import type { Coordinates, LocationPermission, LocationService } from '@dog-hazard-map/core';
 import HomeScreen from '../app/index';
-import { LocationServiceProvider } from '../location/LocationServiceContext';
+import { renderScreen } from '../test-utils/renderScreen';
 
 const here: Coordinates = { latitude: 43.0, longitude: -88.0, accuracyMeters: 10 };
 
@@ -16,11 +16,7 @@ function fakeLocationService(
 }
 
 async function renderHome(service: LocationService) {
-  await render(
-    <LocationServiceProvider service={service}>
-      <HomeScreen />
-    </LocationServiceProvider>,
-  );
+  await renderScreen(<HomeScreen />, { location: service });
 }
 
 describe('Home screen', () => {
