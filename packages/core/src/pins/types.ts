@@ -26,6 +26,10 @@ export interface Pin extends PinLocation {
   lastGhostPassAt: number | null;
   /** 0 to 9 for aggressive animals, otherwise null. */
   aggressionLevel: number | null;
+  /** When the last counted aggression report came in (one counts per day). */
+  lastReportAt: number | null;
+  /** When the aggression level last stepped down or was reported; decay counts from here. */
+  aggressionDecayFrom: number | null;
   /** Where the pin's photo is in storage, or null if it has none (or it hasn't uploaded yet). */
   photoPath: string | null;
   /** Soft delete, so a stale copy can't bring the pin back during sync. */

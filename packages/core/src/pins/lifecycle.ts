@@ -35,12 +35,30 @@ export function expiryLabel(categoryId: CategoryId, optionId: string): string | 
   return days === 1 ? '1 day' : `${days} days`;
 }
 
-/** A live pin past its expiry becomes a ghost. Anything else comes back unchanged (same object). */
+/** Aggression levels drop by this much for each quiet stretch (AC-K3). */
+export const AGGRESSION_DECAY_STEP = 0.5;
+/** The quiet stretch: 2 weeks with no counted report. */
+export const AGGRESSION_DECAY_EVERY_MS = 14 * DAY_MS;
+
+/**
+ * Moves a pin on with time. A live pin past its expiry becomes a ghost. An
+ * aggressive animal's level steps down 0.5 per 2 quiet weeks and it becomes a
+ * ghost at 0. Anything else comes back unchanged (same object).
+ */
 export function advancePin(pin: Pin, now: number): Pin {
-  if (pin.deleted || pin.state !== 'live' || pin.expiresAt === null || now < pin.expiresAt) {
-    return pin;
-  }
+  if (pin.deleted || pin.state !== 'live') return pin;
+  if (pin.aggressionLevel !== null && pin.aggressionDecayFrom !== null) return decay(pin, now);
+  if (pin.expiresAt === null || now < pin.expiresAt) return pin;
   return toGhost(pin, now);
+}
+
+function decay(pin: Pin, now: number): Pin {
+  const from = pin.aggressionDecayFrom as number;
+  const steps = Math.floor((now - from) / AGGRESSION_DECAY_EVERY_MS);
+  if (steps <= 0) return pin;
+  const level = Math.max(0, (pin.aggressionLevel as number) - steps * AGGRESSION_DECAY_STEP);
+  const stepped = { ...pin, aggressionLevel: level, aggressionDecayFrom: from + steps * AGGRESSION_DECAY_EVERY_MS, updatedAt: now };
+  return level === 0 ? toGhost(stepped, now) : stepped;
 }
 
 /** Advances every pin; `changed` lists only the ones that need saving. */
@@ -70,6 +88,6 @@ export function clearPin(pin: Pin, now: number): ClearResult {
   return { kind: 'update', pin: { ...pin, state: 'cleared', updatedAt: now } };
 }
 
-function toGhost(pin: Pin, now: number): Pin {
+export function toGhost(pin: Pin, now: number): Pin {
   return { ...pin, state: 'ghost', ghostStrength: GHOST_START_STRENGTH, updatedAt: now };
 }

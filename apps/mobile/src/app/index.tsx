@@ -23,7 +23,7 @@ export default function HomeScreen() {
   const map = useRef<MapLayerHandle>(null);
   // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
   const requestSync = useRef<() => void>(() => {});
-  const { pins, justSaved, save, undo, addPhoto, reload } = usePins(() => requestSync.current());
+  const { pins, justSaved, save, undo, addPhoto, applyChanges, reload } = usePins(() => requestSync.current());
   const { status: syncStatus, stuckPhotos, request, retryPhotos } = useSync(reload);
   requestSync.current = request;
 
@@ -43,10 +43,11 @@ export default function HomeScreen() {
 
   const onPick = async (pick: RadialPick, pressedAt: Point) => {
     const press = await map.current?.coordinateAt(pressedAt) ?? null;
-    await save(pick, latest.current, press);
+    const record = await save(pick, latest.current, press);
+    if (record) walk.noteLog(record.kind === 'pin' ? record.pin : record.log);
   };
+  const walk = useWalkMode(pins, isFresh ? position : null, applyChanges);
   const { gesture, state: menu } = useRadialMenu(onPick);
-  const walk = useWalkMode(pins, isFresh ? position : null);
 
   const mapPins = useMemo(
     () =>

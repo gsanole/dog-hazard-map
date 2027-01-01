@@ -22,6 +22,8 @@ export function toRemote(table: SyncTable, row: SyncRow): RemoteRow {
       ghost_strength: p.ghostStrength,
       last_ghost_pass_at: p.lastGhostPassAt,
       aggression_level: p.aggressionLevel,
+      last_report_at: p.lastReportAt,
+      aggression_decay_from: p.aggressionDecayFrom,
       photo_path: p.photoPath,
       deleted: p.deleted,
     };
@@ -60,6 +62,8 @@ export function fromRemote(table: SyncTable, r: RemoteRow): SyncRow {
       ghostStrength: num(r.ghost_strength),
       lastGhostPassAt: num(r.last_ghost_pass_at),
       aggressionLevel: num(r.aggression_level),
+      lastReportAt: num(r.last_report_at),
+      aggressionDecayFrom: num(r.aggression_decay_from),
       photoPath: r.photo_path == null ? null : String(r.photo_path),
       deleted: Boolean(r.deleted),
     };

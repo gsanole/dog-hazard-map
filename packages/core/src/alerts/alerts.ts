@@ -1,6 +1,7 @@
 import type { Coordinates } from '../location/types';
 import { RADIAL_CATEGORIES } from '../radial/catalog';
 import type { Pin } from '../pins/types';
+import { sameLocalDay } from '../pins/sameLocalDay';
 
 /** The alert distance dial's default, in feet (FR-26). */
 export const DEFAULT_ALERT_DISTANCE_FT = 100;
@@ -45,14 +46,25 @@ export function alertRadiusMeters(pin: Pin, dialFt: number): number {
 /** Only live pins alert. Ghosts, cleared and deleted pins never do (AC-A4). */
 const canAlert = (pin: Pin) => pin.state === 'live' && !pin.deleted;
 
+/** A ghost you're passing: entered its radius, not yet left beyond 1.5x. */
+export interface GhostPass {
+  pinId: string;
+  latitude: number;
+  longitude: number;
+  /** Something was logged within 75 ft while passing, so it wasn't ignored. */
+  loggedNear: boolean;
+}
+
 export interface WalkState {
   /** Pins that alerted and haven't re-armed yet. */
   alerted: string[];
+  /** Ghosts being passed right now. */
+  passing: GhostPass[];
   /** The current group of alerts sharing one buzz, if one is open. */
   group: { startedAt: number; pinIds: string[] } | null;
 }
 
-export const initialWalkState: WalkState = { alerted: [], group: null };
+export const initialWalkState: WalkState = { alerted: [], passing: [], group: null };
 
 export interface CheckResult {
   state: WalkState;
@@ -66,6 +78,59 @@ export interface CheckResult {
   buzz: boolean;
   /** What the banner shows: every pin in the current group, or null if nothing new. */
   alert: { pinIds: string[] } | null;
+  /** Ghosts weakened by an ignored pass, to save. */
+  changedPins: Pin[];
+}
+
+/** Within this many feet, a log during a pass means the ghost wasn't ignored (FR-16). */
+const PASS_LOG_FT = 75;
+
+/** Tell walk mode something was logged here, so ghosts being passed nearby don't lose strength. */
+export function noteLog(state: WalkState, where: { latitude: number; longitude: number }): WalkState {
+  return {
+    ...state,
+    passing: state.passing.map((p) =>
+      distanceMeters(p, where) <= feetToMeters(PASS_LOG_FT) ? { ...p, loggedNear: true } : p,
+    ),
+  };
+}
+
+/**
+ * Ghost passes (FR-16): entering a ghost's radius starts a pass; leaving beyond
+ * 1.5x ends it. An ignored pass takes 1 strength, at most once per ghost per
+ * calendar day, and the ghost is cleared at 0.
+ */
+function trackGhosts(passing: GhostPass[], pins: Pin[], fix: Coordinates, dialFt: number, now: number) {
+  const ghosts = new Map(pins.filter((p) => p.state === 'ghost' && !p.deleted).map((p) => [p.id, p]));
+  const changedPins: Pin[] = [];
+  const stillPassing: GhostPass[] = [];
+
+  for (const pass of passing) {
+    const ghost = ghosts.get(pass.pinId);
+    if (!ghost) continue;
+    if (distanceMeters(fix, ghost) <= alertRadiusMeters(ghost, dialFt) * REARM_FACTOR) {
+      stillPassing.push(pass);
+      continue;
+    }
+    if (pass.loggedNear || sameLocalDay(ghost.lastGhostPassAt, now)) continue;
+    const strength = Math.max(0, (ghost.ghostStrength ?? 1) - 1);
+    changedPins.push({
+      ...ghost,
+      ghostStrength: strength,
+      lastGhostPassAt: now,
+      state: strength === 0 ? 'cleared' : 'ghost',
+      updatedAt: now,
+    });
+  }
+
+  const tracked = new Set(stillPassing.map((p) => p.pinId));
+  for (const ghost of ghosts.values()) {
+    if (tracked.has(ghost.id)) continue;
+    if (distanceMeters(fix, ghost) <= alertRadiusMeters(ghost, dialFt)) {
+      stillPassing.push({ pinId: ghost.id, latitude: ghost.latitude, longitude: ghost.longitude, loggedNear: false });
+    }
+  }
+  return { passing: stillPassing, changedPins };
 }
 
 /** Checks one location reading during walk mode. Pure: the caller keeps the state. */
@@ -82,7 +147,7 @@ export function checkPosition({
   dialFt: number;
   now: number;
 }): CheckResult {
-  const none = { entered: [], watched: [], buzz: false, alert: null };
+  const none = { entered: [], watched: [], buzz: false, alert: null, changedPins: [] };
   if (fix.accuracyMeters === null || fix.accuracyMeters > feetToMeters(MAX_FIX_ACCURACY_FT)) {
     return { state, skipped: true, ...none };
   }
@@ -117,8 +182,11 @@ export function checkPosition({
     }
   }
 
+  const ghostPasses = trackGhosts(state.passing, pins, fix, dialFt, now);
+
   return {
-    state: { alerted: [...alerted, ...entered.map((p) => p.id)], group },
+    state: { alerted: [...alerted, ...entered.map((p) => p.id)], passing: ghostPasses.passing, group },
+    changedPins: ghostPasses.changedPins,
     entered,
     watched: watched.map((w) => w.pin),
     skipped: false,

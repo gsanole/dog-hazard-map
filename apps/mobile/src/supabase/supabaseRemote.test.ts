@@ -21,6 +21,8 @@ const pin: Pin = {
   ghostStrength: null,
   lastGhostPassAt: null,
   aggressionLevel: null,
+  lastReportAt: null,
+  aggressionDecayFrom: null,
   photoPath: null,
   deleted: false,
 };
@@ -41,6 +43,8 @@ const pinRow = {
   ghost_strength: null,
   last_ghost_pass_at: null,
   aggression_level: null,
+  last_report_at: null,
+  aggression_decay_from: null,
   photo_path: null,
   deleted: false,
 };

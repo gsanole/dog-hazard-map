@@ -16,6 +16,8 @@ export interface PinRow {
   ghost_strength: number | null;
   last_ghost_pass_at: number | null;
   aggression_level: number | null;
+  last_report_at: number | null;
+  aggression_decay_from: number | null;
   photo_path: string | null;
   deleted: number;
 }
@@ -48,6 +50,8 @@ export function pinToRow(pin: Pin): PinRow {
     ghost_strength: pin.ghostStrength,
     last_ghost_pass_at: pin.lastGhostPassAt,
     aggression_level: pin.aggressionLevel,
+    last_report_at: pin.lastReportAt,
+    aggression_decay_from: pin.aggressionDecayFrom,
     photo_path: pin.photoPath,
     deleted: pin.deleted ? 1 : 0,
   };
@@ -69,6 +73,8 @@ export function rowToPin(row: PinRow): Pin {
     ghostStrength: row.ghost_strength,
     lastGhostPassAt: row.last_ghost_pass_at,
     aggressionLevel: row.aggression_level,
+    lastReportAt: row.last_report_at ?? null,
+    aggressionDecayFrom: row.aggression_decay_from ?? null,
     photoPath: row.photo_path ?? null,
     deleted: row.deleted === 1,
   };

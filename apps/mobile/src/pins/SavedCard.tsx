@@ -34,12 +34,20 @@ export function SavedCard({
   const category = RADIAL_CATEGORIES.find((c) => c.id === categoryId);
   const option = category?.options.find((o) => o.id === optionId);
 
-  const title = `${isPin ? 'Saved' : 'Logged'}: ${option?.label ?? optionId}`;
+  let title = `${isPin ? 'Saved' : 'Logged'}: ${option?.label ?? optionId}`;
+  if (saved.effect === 'raised') title = `Reported again: level ${saved.affected?.aggressionLevel}`;
+  if (saved.effect === 'already-today') title = 'Already reported today';
   const lasts = isPin ? expiryLabel(record.pin.categoryId, record.pin.optionId) : null;
+  const affectedLabel = saved.affected
+    ? RADIAL_CATEGORIES.find((c) => c.id === saved.affected?.categoryId)?.options.find((o) => o.id === saved.affected?.optionId)?.label
+    : null;
   const details = [
     category?.label,
     lasts ? `expires in ${lasts}` : null,
     isPin ? null : 'private to you',
+    saved.effect === 'refreshed' ? `refreshed ${affectedLabel} nearby` : null,
+    saved.effect === 'revived' ? `brought back ${affectedLabel} nearby` : null,
+    saved.effect === 'already-today' ? 'one report per day counts' : null,
     approximate ? 'approximate spot' : null,
   ]
     .filter(Boolean)
@@ -61,8 +69,8 @@ export function SavedCard({
         <Text style={styles.undoText}>Undo · {seconds} s</Text>
         <View style={[styles.bar, { width: `${(shownRemaining / QUICK_UNDO_MS) * 100}%` }]} />
       </Pressable>
-      {isPin && saved.photoAdded && <Text style={styles.photoAdded}>Photo added</Text>}
-      {isPin && !saved.photoAdded && (
+      {isPin && saved.effect !== 'already-today' && saved.photoAdded && <Text style={styles.photoAdded}>Photo added</Text>}
+      {isPin && saved.effect !== 'already-today' && !saved.photoAdded && (
         <View style={styles.photoRow}>
           <Pressable
             onPress={() => {
