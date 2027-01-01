@@ -24,6 +24,7 @@ describe('recordFromPick', () => {
         ghostStrength: null,
         lastGhostPassAt: null,
         aggressionLevel: null,
+        photoPath: null,
         deleted: false,
       },
     });

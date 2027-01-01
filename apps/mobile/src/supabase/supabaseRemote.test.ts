@@ -1,4 +1,5 @@
 import type { Pin } from '@dog-hazard-map/core';
+import { PhotoUploadError } from '@dog-hazard-map/core';
 import { createSupabaseRemote, type StoredSession, type SessionStore } from './supabaseRemote';
 
 const URL = 'https://proj.supabase.co';
@@ -20,6 +21,7 @@ const pin: Pin = {
   ghostStrength: null,
   lastGhostPassAt: null,
   aggressionLevel: null,
+  photoPath: null,
   deleted: false,
 };
 
@@ -39,6 +41,7 @@ const pinRow = {
   ghost_strength: null,
   last_ghost_pass_at: null,
   aggression_level: null,
+  photo_path: null,
   deleted: false,
 };
 
@@ -77,11 +80,14 @@ const validSession: StoredSession = {
   userId: 'user-1',
 };
 
+const PHOTO_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer;
+
 function setup({ session = null as StoredSession | null, now = t0 } = {}) {
   const fetch = jest.fn();
   const sessions = memorySessionStore(session);
-  const remote = createSupabaseRemote({ url: URL, publishableKey: KEY, fetch, sessions, now: () => now });
-  return { fetch, sessions, remote };
+  const readFile = jest.fn(async (_uri: string) => PHOTO_BYTES);
+  const remote = createSupabaseRemote({ url: URL, publishableKey: KEY, fetch, sessions, now: () => now, readFile });
+  return { fetch, sessions, remote, readFile };
 }
 
 describe('signing in', () => {
@@ -234,5 +240,117 @@ describe('pulling', () => {
 
     expect(rows).toHaveLength(1001);
     expect(fetch.mock.calls[1][0]).toContain('updated_at=gt.1000');
+  });
+});
+
+describe('photos', () => {
+  it('knows who the signed-in user is, signing in first if needed', async () => {
+    const { fetch, remote } = setup();
+    fetch.mockReturnValueOnce(reply(200, signupBody));
+
+    await expect(remote.userId()).resolves.toBe('user-1');
+    await expect(remote.userId()).resolves.toBe('user-1');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('uploads a photo file to the private photo bucket', async () => {
+    const { fetch, remote, readFile } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(200, { Key: 'pin-photos/user-1/p1.jpg' }));
+
+    await remote.upload('user-1/p1.jpg', 'file:///cache/p1.jpg');
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`${URL}/storage/v1/object/pin-photos/user-1/p1.jpg`);
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer access-1');
+    expect(init.headers.apikey).toBe(KEY);
+    // A retry after a half-finished upload replaces the file instead of failing.
+    expect(init.headers['x-upsert']).toBe('true');
+    expect(init.headers['Content-Type']).toBe('image/jpeg');
+    // The photo's bytes go up as-is, read from the file on the phone.
+    expect(readFile).toHaveBeenCalledWith('file:///cache/p1.jpg');
+    expect(init.body).toBe(PHOTO_BYTES);
+  });
+
+  it('sends the bytes again when it retries after an expired session', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch
+      .mockReturnValueOnce(reply(401, { message: 'JWT expired' }))
+      .mockReturnValueOnce(reply(200, { ...signupBody, access_token: 'access-2' }))
+      .mockReturnValueOnce(reply(200, {}));
+
+    await remote.upload('user-1/p1.jpg', 'file:///cache/p1.jpg');
+
+    expect(fetch.mock.calls[2][1].body).toBe(PHOTO_BYTES);
+  });
+
+  it('calls a server outage a network problem, so it keeps retrying', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(503, { message: 'unavailable' }));
+
+    const error = await remote.upload('user-1/p1.jpg', 'file:///cache/p1.jpg').catch((e) => e);
+    expect(error).toBeInstanceOf(PhotoUploadError);
+    expect(error.kind).toBe('network');
+    expect(error.message).toMatch(/503/);
+  });
+
+  it('calls no signal a network problem', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockRejectedValueOnce(new TypeError('Network request failed'));
+
+    const error = await remote.upload('user-1/p1.jpg', 'file:///cache/p1.jpg').catch((e) => e);
+    expect(error.kind).toBe('network');
+  });
+
+  it('calls a refusal (like a bad format) a rejection, with the server’s reason', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(400, { message: 'unsupported format' }));
+
+    const error = await remote.upload('user-1/p1.jpg', 'file:///cache/p1.jpg').catch((e) => e);
+    expect(error.kind).toBe('rejected');
+    expect(error.message).toMatch(/400.*unsupported format/);
+  });
+
+  it('calls a file it cannot read a rejection too', async () => {
+    const { remote, readFile } = setup({ session: validSession });
+    readFile.mockRejectedValueOnce(new Error('file not found'));
+
+    const error = await remote.upload('user-1/p1.jpg', 'file:///cache/gone.jpg').catch((e) => e);
+    expect(error.kind).toBe('rejected');
+    expect(error.message).toMatch(/file not found/);
+  });
+
+  it('refreshes once if the session expired mid-upload', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch
+      .mockReturnValueOnce(reply(401, { message: 'JWT expired' }))
+      .mockReturnValueOnce(reply(200, { ...signupBody, access_token: 'access-2' }))
+      .mockReturnValueOnce(reply(200, {}));
+
+    await remote.upload('user-1/p1.jpg', 'file:///cache/p1.jpg');
+
+    expect(fetch.mock.calls[2][1].headers.Authorization).toBe('Bearer access-2');
+  });
+});
+
+describe('reporting problems', () => {
+  it('sends a problem report to the server so a real bug shows up fast', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(201, null));
+
+    await remote.reportProblem({ kind: 'photo-stuck', detail: '400: unsupported format', appVersion: '1.0.0' });
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`${URL}/rest/v1/client_problems`);
+    expect(init.method).toBe('POST');
+    expect(init.headers.Prefer).toBe('return=minimal');
+    expect(JSON.parse(init.body)).toEqual({ kind: 'photo-stuck', detail: '400: unsupported format', app_version: '1.0.0' });
+  });
+
+  it('never throws: a report that fails to send is dropped quietly', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockRejectedValueOnce(new TypeError('Network request failed'));
+
+    await expect(remote.reportProblem({ kind: 'photo-stuck', detail: 'x', appVersion: '1.0.0' })).resolves.toBeUndefined();
   });
 });

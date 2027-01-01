@@ -38,6 +38,14 @@
         {
           "locationWhenInUsePermission": "Dog Hazard Map uses your location to show where you are on the map and to place pins where you log them."
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Dog Hazard Map uses the camera so you can add a photo to a pin you just dropped.",
+          "photosPermission": "Dog Hazard Map lets you pick a photo to add to a pin you just dropped.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {

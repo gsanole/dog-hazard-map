@@ -1,11 +1,15 @@
+import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as ExpoHaptics from 'expo-haptics';
-import { syncOnce } from '@dog-hazard-map/core';
+import { File } from 'expo-file-system';
+import { syncOnce, uploadPendingPhotos, type PhotoQueue } from '@dog-hazard-map/core';
 import { expoLocationService } from '../location/expoLocationService';
+import { expoCamera } from '../photos/expoCamera';
 import { openDatabase } from '../storage/database';
 import {
   sqliteBehaviorLogRepository,
   sqliteLocalSyncStore,
+  sqlitePhotoQueue,
   sqlitePinRepository,
 } from '../storage/sqliteRepositories';
 import { kvSessionStore } from '../supabase/kvSessionStore';
@@ -16,9 +20,11 @@ import type { AppServices } from './AppServices';
 export function createRealServices(): AppServices {
   const db = openDatabase();
   const now = () => Date.now();
+  const pins = sqlitePinRepository(db);
+  const photoQueue = sqlitePhotoQueue(db);
   return {
     location: expoLocationService,
-    pins: sqlitePinRepository(db),
+    pins,
     behaviorLogs: sqliteBehaviorLogRepository(db),
     haptics: {
       confirm() {
@@ -27,12 +33,19 @@ export function createRealServices(): AppServices {
     },
     now,
     newId: () => Crypto.randomUUID(),
-    sync: createSync(db, now),
+    camera: expoCamera,
+    photoQueue,
+    sync: createSync(db, now, pins, photoQueue),
   };
 }
 
 /** Sync with Supabase, or null if the app has no Supabase settings (see .env.example). */
-function createSync(db: ReturnType<typeof openDatabase>, now: () => number): AppServices['sync'] {
+function createSync(
+  db: ReturnType<typeof openDatabase>,
+  now: () => number,
+  pins: AppServices['pins'],
+  photoQueue: PhotoQueue,
+): AppServices['sync'] {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !publishableKey) return null;
@@ -44,6 +57,31 @@ function createSync(db: ReturnType<typeof openDatabase>, now: () => number): App
     fetch: (...args) => fetch(...args),
     sessions: kvSessionStore,
     now,
+    readFile: (uri) => new File(uri).arrayBuffer(),
   });
-  return { run: () => syncOnce({ local, remote }) };
+  return {
+    async run(options) {
+      await syncOnce({ local, remote });
+      // Photos go up after their pins. Failures wait for a later sync; they never fail this one.
+      const { uploaded, nextRetryAt, stuck } = await uploadPendingPhotos({
+        queue: photoQueue,
+        local,
+        uploader: remote,
+        savePin: (pin) => pins.save(pin),
+        now: now(),
+        retryStuck: options?.retryStuck ?? false,
+        // A photo the server keeps refusing is likely a bug, not bad signal: tell us.
+        report: (problem) => {
+          remote.reportProblem({
+            kind: 'photo-stuck',
+            detail: `${problem.error} (refused ${problem.rejections} times, pin ${problem.pinId})`,
+            appVersion: Constants.expoConfig?.version ?? 'unknown',
+          });
+        },
+      });
+      // Send the pins that now say where their photo is.
+      if (uploaded > 0) await syncOnce({ local, remote });
+      return { wakeAt: nextRetryAt, stuckPhotos: stuck };
+    },
+  };
 }

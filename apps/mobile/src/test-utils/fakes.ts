@@ -5,7 +5,9 @@ import type {
   Haptics,
   LocationPermission,
   LocationService,
+  PendingPhoto,
   Pin,
+  PhotoQueue,
   PinRepository,
 } from '@dog-hazard-map/core';
 
@@ -84,4 +86,23 @@ export function fakeHaptics(): Haptics & { confirm: jest.Mock } {
 export function sequentialIds() {
   let n = 0;
   return () => `id-${++n}`;
+}
+
+/** A camera that hands back `uri` (null = the person backed out). */
+export function fakeCamera(uri: string | null = 'file:///cache/photo.jpg') {
+  return { take: jest.fn(async (_source: 'camera' | 'library') => uri) };
+}
+
+export class InMemoryPhotoQueue implements PhotoQueue {
+  readonly items = new Map<string, PendingPhoto>();
+  add = jest.fn(async (p: PendingPhoto) => {
+    this.items.set(p.pinId, p);
+  });
+  update = jest.fn(async (p: PendingPhoto) => {
+    this.items.set(p.pinId, p);
+  });
+  list = jest.fn(async () => [...this.items.values()]);
+  remove = jest.fn(async (pinId: string) => {
+    this.items.delete(pinId);
+  });
 }

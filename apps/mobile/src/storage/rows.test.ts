@@ -16,10 +16,16 @@ const pin: Pin = {
   ghostStrength: null,
   lastGhostPassAt: null,
   aggressionLevel: 1,
+  photoPath: 'user-1/p1.jpg',
   deleted: false,
 };
 
 describe('pin rows', () => {
+  it('keeps where the photo went', () => {
+    expect(pinToRow(pin).photo_path).toBe('user-1/p1.jpg');
+    expect(rowToPin({ ...pinToRow(pin), photo_path: null }).photoPath).toBeNull();
+  });
+
   it('comes back exactly as it went in', () => {
     expect(rowToPin(pinToRow(pin))).toEqual(pin);
   });

@@ -82,7 +82,7 @@ describe('Saving a pin from the radial menu', () => {
     await pickGlass();
     await screen.findByTestId('pin-id-1');
 
-    fireEvent.press(screen.getByRole('button', { name: /undo/i }));
+    await fireEvent.press(screen.getByRole('button', { name: /undo/i }));
 
     await waitFor(() => expect(pins.erase).toHaveBeenCalledWith('id-1', TEST_NOW));
     await waitFor(() => expect(screen.queryByTestId('pin-id-1')).toBeNull());
@@ -125,6 +125,7 @@ describe('Saving a pin from the radial menu', () => {
       ghostStrength: null,
       lastGhostPassAt: null,
       aggressionLevel: null,
+      photoPath: null,
       deleted: false,
     };
 
@@ -183,7 +184,7 @@ describe('Saving a pin from the radial menu', () => {
       await pickSniffedHard();
       await screen.findByText('Logged: Sniffed hard');
 
-      fireEvent.press(screen.getByRole('button', { name: /undo/i }));
+      await fireEvent.press(screen.getByRole('button', { name: /undo/i }));
 
       await waitFor(() => expect(behaviorLogs.erase).toHaveBeenCalledWith('id-1', TEST_NOW));
     });

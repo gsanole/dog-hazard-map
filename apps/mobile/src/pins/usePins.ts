@@ -14,6 +14,9 @@ import { useServices } from '../services/AppServices';
 export interface JustSaved {
   record: SavedRecord;
   savedAt: number;
+  /** The camera or photo picker is open; the card waits for it. */
+  takingPhoto?: boolean;
+  photoAdded?: boolean;
 }
 
 /** How often live pins are checked for expiry while the app is open. */
@@ -90,6 +93,43 @@ export function usePins(onChange: () => void = () => {}) {
     [services],
   );
 
+  /**
+   * Adds a photo to the pin just saved. The Undo card stays up while the camera
+   * is open, then gets a fresh 5 seconds. The photo only queues here; it
+   * uploads during sync, after its pin is on the server.
+   */
+  const addPhoto = useCallback(
+    async (source: 'camera' | 'library') => {
+      const current = justSaved;
+      if (!current || current.record.kind !== 'pin') return;
+      const pinId = current.record.pin.id;
+      clearUndoTimer(undoTimer);
+      setJustSaved({ ...current, takingPhoto: true });
+
+      let uri: string | null = null;
+      try {
+        uri = await services.camera.take(source);
+      } catch {
+        uri = null;
+      }
+      if (uri) await services.photoQueue.add({
+          pinId,
+          localUri: uri,
+          attempts: 0,
+          nextTryAt: 0,
+          rejections: 0,
+          stuck: false,
+          lastError: null,
+        });
+
+      const restarted = { ...current, savedAt: services.now(), takingPhoto: false, photoAdded: !!uri || current.photoAdded };
+      setJustSaved(restarted);
+      undoTimer.current = setTimeout(() => setJustSaved(null), QUICK_UNDO_MS);
+      if (uri) onChangeRef.current();
+    },
+    [justSaved, services],
+  );
+
   const undo = useCallback(async () => {
     if (!justSaved) return;
     clearUndoTimer(undoTimer);
@@ -97,6 +137,7 @@ export function usePins(onChange: () => void = () => {}) {
     const { record } = justSaved;
     if (record.kind === 'pin') {
       setPins((current) => current.filter((p) => p.id !== record.pin.id));
+      await services.photoQueue.remove(record.pin.id);
       await services.pins.erase(record.pin.id, services.now());
     } else {
       await services.behaviorLogs.erase(record.log.id, services.now());
@@ -110,7 +151,7 @@ export function usePins(onChange: () => void = () => {}) {
     setPins(loaded);
   }, [services.pins]);
 
-  return { pins, justSaved, save, undo, reload };
+  return { pins, justSaved, save, undo, addPhoto, reload };
 }
 
 function clearUndoTimer(timer: { current: ReturnType<typeof setTimeout> | null }) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
@@ -21,8 +21,8 @@ export default function HomeScreen() {
   const map = useRef<MapLayerHandle>(null);
   // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
   const requestSync = useRef<() => void>(() => {});
-  const { pins, justSaved, save, undo, reload } = usePins(() => requestSync.current());
-  const { status: syncStatus, request } = useSync(reload);
+  const { pins, justSaved, save, undo, addPhoto, reload } = usePins(() => requestSync.current());
+  const { status: syncStatus, stuckPhotos, request, retryPhotos } = useSync(reload);
   requestSync.current = request;
 
   // Centre on you as positions arrive, until the first live GPS fix.
@@ -87,10 +87,26 @@ export default function HomeScreen() {
         </View>
       )}
 
+      {stuckPhotos > 0 && syncStatus.state !== 'not-synced' && (
+        <Pressable
+          onPress={() => {
+            retryPhotos();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Retry photo upload"
+          style={[styles.chip, styles.chipRow, { top: insets.top + 12 }]}
+        >
+          <Text style={styles.chipText}>
+            {stuckPhotos === 1 ? "1 photo didn't upload" : `${stuckPhotos} photos didn't upload`}
+          </Text>
+          <Text style={[styles.chipText, styles.chipAction]}>Retry</Text>
+        </Pressable>
+      )}
+
       <RadialMenuOverlay state={menu} />
 
       {justSaved && menu.phase === 'closed' && (
-        <SavedCard saved={justSaved} onUndo={undo} bottomInset={insets.bottom} />
+        <SavedCard saved={justSaved} onUndo={undo} onAddPhoto={addPhoto} bottomInset={insets.bottom} />
       )}
     </View>
   );
@@ -121,6 +137,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#FEF3C7',
   },
   chipText: { fontSize: 13, fontWeight: '600', color: '#78350F' },
+  chipRow: { flexDirection: 'row', gap: 10 },
+  chipAction: { textDecorationLine: 'underline' },
   cardTitle: { fontSize: 16, fontWeight: '700', color: INK },
   cardBody: { fontSize: 14, lineHeight: 20, color: MUTED_INK },
 });

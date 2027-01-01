@@ -3,6 +3,8 @@ import type {
   BehaviorLog,
   BehaviorLogRepository,
   LocalSyncStore,
+  PendingPhoto,
+  PhotoQueue,
   Pin,
   PinRepository,
   SyncRow,
@@ -112,6 +114,53 @@ export function sqliteLocalSyncStore(db: Promise<SQLiteDatabase>): LocalSyncStor
         table,
         cursor,
       );
+    },
+  };
+}
+
+interface PhotoUploadRow {
+  pin_id: string;
+  local_uri: string;
+  attempts: number;
+  next_try_at: number;
+  rejections: number;
+  stuck: number;
+  last_error: string | null;
+}
+
+/** Photos waiting to upload, kept on the phone so they survive the app closing. */
+export function sqlitePhotoQueue(db: Promise<SQLiteDatabase>): PhotoQueue {
+  const put = async (p: PendingPhoto) => {
+    await (await db).runAsync(
+      `INSERT OR REPLACE INTO photo_uploads
+        (pin_id, local_uri, attempts, next_try_at, rejections, stuck, last_error)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      p.pinId,
+      p.localUri,
+      p.attempts,
+      p.nextTryAt,
+      p.rejections,
+      p.stuck ? 1 : 0,
+      p.lastError,
+    );
+  };
+  return {
+    add: put,
+    update: put,
+    async list() {
+      const rows = await (await db).getAllAsync<PhotoUploadRow>('SELECT * FROM photo_uploads');
+      return rows.map((r) => ({
+        pinId: r.pin_id,
+        localUri: r.local_uri,
+        attempts: r.attempts,
+        nextTryAt: r.next_try_at,
+        rejections: r.rejections,
+        stuck: r.stuck === 1,
+        lastError: r.last_error,
+      }));
+    },
+    async remove(pinId) {
+      await (await db).runAsync('DELETE FROM photo_uploads WHERE pin_id = ?', pinId);
     },
   };
 }
