@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Settings } from '@dog-hazard-map/core';
+import { DEFAULT_SETTINGS, type OnboardingState, type Settings } from '@dog-hazard-map/core';
 import type {
   BehaviorLog,
   BehaviorLogRepository,
@@ -135,4 +135,16 @@ export class InMemorySettingsStore {
 /** Records keep-awake calls instead of touching the real screen. */
 export function fakeScreen() {
   return { keepAwake: jest.fn((_on: boolean) => {}) };
+}
+
+/** First-launch state in memory. Defaults to done, so most tests open straight on the map. */
+export class InMemoryOnboardingStore {
+  saved: OnboardingState | null;
+  constructor(initial: OnboardingState | null = { done: true, locationLater: false }) {
+    this.saved = initial;
+  }
+  load = jest.fn(async () => this.saved);
+  save = jest.fn(async (s: OnboardingState) => {
+    this.saved = s;
+  });
 }

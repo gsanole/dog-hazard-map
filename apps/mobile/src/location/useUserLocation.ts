@@ -12,15 +12,17 @@ export interface UserLocation {
 }
 
 /**
- * Asks for location permission once. If allowed, shows the phone's last known
+ * Once `enabled` (after the first-launch flow, unless location was put off),
+ * asks for location permission once. If allowed, shows the phone's last known
  * position straight away, switches to a fresh GPS fix when it arrives, then
  * keeps following you as you move.
  */
-export function useUserLocation(): UserLocation {
+export function useUserLocation(enabled = true): UserLocation {
   const { location } = useServices();
   const [state, setState] = useState<UserLocation>({ permission: null, position: null, isFresh: false });
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     let stopWatching: (() => void) | null = null;
 
@@ -49,7 +51,7 @@ export function useUserLocation(): UserLocation {
       cancelled = true;
       stopWatching?.();
     };
-  }, [location]);
+  }, [location, enabled]);
 
   return state;
 }

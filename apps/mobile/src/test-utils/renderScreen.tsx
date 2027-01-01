@@ -6,6 +6,7 @@ import { AppServicesProvider, type AppServices } from '../services/AppServices';
 import {
   InMemoryBehaviorLogRepository,
   InMemoryPhotoQueue,
+  InMemoryOnboardingStore,
   InMemorySettingsStore,
   InMemoryPinRepository,
   TEST_NOW,
@@ -28,6 +29,7 @@ export function testServices(overrides: Partial<AppServices> = {}): AppServices 
     newId: sequentialIds(),
     alerts: fakeAlerts(),
     settings: new InMemorySettingsStore(),
+    onboarding: new InMemoryOnboardingStore(),
     screen: fakeScreen(),
     camera: fakeCamera(),
     photoQueue: new InMemoryPhotoQueue(),
