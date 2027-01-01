@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import * as ExpoHaptics from 'expo-haptics';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { File } from 'expo-file-system';
-import { syncOnce, uploadPendingPhotos, type PhotoQueue } from '@dog-hazard-map/core';
+import { deletePendingPhotos, syncOnce, uploadPendingPhotos, type PhotoDeletionQueue, type PhotoQueue } from '@dog-hazard-map/core';
 import { expoAlerts } from '../alerts/expoAlerts';
 import { expoLocationService } from '../location/expoLocationService';
 import { expoCamera } from '../photos/expoCamera';
@@ -13,6 +13,7 @@ import { openDatabase } from '../storage/database';
 import {
   sqliteBehaviorLogRepository,
   sqliteLocalSyncStore,
+  sqlitePhotoDeletionQueue,
   sqlitePhotoQueue,
   sqlitePinRepository,
 } from '../storage/sqliteRepositories';
@@ -26,6 +27,8 @@ export function createRealServices(): AppServices {
   const now = () => Date.now();
   const pins = sqlitePinRepository(db);
   const photoQueue = sqlitePhotoQueue(db);
+  const photoDeletions = sqlitePhotoDeletionQueue(db);
+  const remote = createRemote(now);
   return {
     location: expoLocationService,
     pins,
@@ -48,23 +51,30 @@ export function createRealServices(): AppServices {
     },
     camera: expoCamera,
     photoQueue,
-    sync: createSync(db, now, pins, photoQueue),
+    photoDeletions,
+    async photoSource(pin) {
+      // A photo not uploaded yet is still on the phone.
+      const waiting = (await photoQueue.list()).find((p) => p.pinId === pin.id);
+      if (waiting) return { uri: waiting.localUri };
+      if (pin.photoPath && remote) {
+        try {
+          return await remote.photoSource(pin.photoPath);
+        } catch {
+          return null;
+        }
+      }
+      return null;
+    },
+    sync: remote ? createSync(db, now, pins, photoQueue, photoDeletions, remote) : null,
   };
 }
 
-/** Sync with Supabase, or null if the app has no Supabase settings (see .env.example). */
-function createSync(
-  db: ReturnType<typeof openDatabase>,
-  now: () => number,
-  pins: AppServices['pins'],
-  photoQueue: PhotoQueue,
-): AppServices['sync'] {
+/** The Supabase connection, or null if the app has no Supabase settings (see .env.example). */
+function createRemote(now: () => number) {
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
   const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !publishableKey) return null;
-
-  const local = sqliteLocalSyncStore(db);
-  const remote = createSupabaseRemote({
+  return createSupabaseRemote({
     url,
     publishableKey,
     fetch: (...args) => fetch(...args),
@@ -72,6 +82,18 @@ function createSync(
     now,
     readFile: (uri) => new File(uri).arrayBuffer(),
   });
+}
+
+/** Sync with Supabase: pins and logs, then photos. */
+function createSync(
+  db: ReturnType<typeof openDatabase>,
+  now: () => number,
+  pins: AppServices['pins'],
+  photoQueue: PhotoQueue,
+  photoDeletions: PhotoDeletionQueue,
+  remote: NonNullable<ReturnType<typeof createRemote>>,
+): NonNullable<AppServices['sync']> {
+  const local = sqliteLocalSyncStore(db);
   return {
     async run(options) {
       await syncOnce({ local, remote });
@@ -83,6 +105,7 @@ function createSync(
         savePin: (pin) => pins.save(pin),
         now: now(),
         retryStuck: options?.retryStuck ?? false,
+        discard: (path) => photoDeletions.add(path),
         // A photo the server keeps refusing is likely a bug, not bad signal: tell us.
         report: (problem) => {
           remote.reportProblem({
@@ -94,7 +117,10 @@ function createSync(
       });
       // Send the pins that now say where their photo is.
       if (uploaded > 0) await syncOnce({ local, remote });
-      return { wakeAt: nextRetryAt, stuckPhotos: stuck };
+      // Delete photos of erased or cleared pins, and removed photos.
+      const deletions = await deletePendingPhotos({ queue: photoDeletions, remover: remote, now: now() });
+      const waits = [nextRetryAt, deletions.nextRetryAt].filter((t): t is number => t !== null);
+      return { wakeAt: waits.length > 0 ? Math.min(...waits) : null, stuckPhotos: stuck };
     },
   };
 }

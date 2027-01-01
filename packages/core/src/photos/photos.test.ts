@@ -259,4 +259,42 @@ describe('uploadPendingPhotos', () => {
     expect(s.uploads).toEqual([]);
     expect(result.stuck).toBe(1);
   });
+
+  it('a photo removed while it was uploading is deleted again, and not put back on the pin', async () => {
+    const s = setup({ pins: [pin('a')] });
+    await s.queue.add(pending('a'));
+    const discard = jest.fn(async (_path: string) => {});
+    const racing: PhotoUploader = {
+      userId: s.uploader.userId,
+      async upload(path, localUri) {
+        s.uploads.push({ path, localUri });
+        // The person taps Remove photo while this upload is still going.
+        await s.queue.remove('a');
+      },
+    };
+
+    const result = await uploadPendingPhotos({ ...s, uploader: racing, discard, now: 1000 });
+
+    expect(discard).toHaveBeenCalledWith('user-1/a.jpg');
+    expect(s.saved).toEqual([]);
+    expect(result.uploaded).toBe(0);
+  });
+
+  it('a pin deleted while its photo was uploading gets the photo deleted too', async () => {
+    const s = setup({ pins: [pin('a')] });
+    await s.queue.add(pending('a'));
+    const discard = jest.fn(async (_path: string) => {});
+    const racing: PhotoUploader = {
+      userId: s.uploader.userId,
+      async upload() {
+        await s.savePin(pin('a', { deleted: true }));
+        s.saved.length = 0;
+      },
+    };
+
+    await uploadPendingPhotos({ ...s, uploader: racing, discard, now: 1000 });
+
+    expect(discard).toHaveBeenCalledWith('user-1/a.jpg');
+    expect(s.saved).toEqual([]);
+  });
 });

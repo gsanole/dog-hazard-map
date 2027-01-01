@@ -5,6 +5,7 @@ import { render } from '@testing-library/react-native';
 import { AppServicesProvider, type AppServices } from '../services/AppServices';
 import {
   InMemoryBehaviorLogRepository,
+  InMemoryPhotoDeletionQueue,
   InMemoryPhotoQueue,
   InMemoryOnboardingStore,
   InMemorySettingsStore,
@@ -30,6 +31,8 @@ export function testServices(overrides: Partial<AppServices> = {}): AppServices 
     alerts: fakeAlerts(),
     settings: new InMemorySettingsStore(),
     onboarding: new InMemoryOnboardingStore(),
+    photoSource: jest.fn(async () => null),
+    photoDeletions: new InMemoryPhotoDeletionQueue(),
     screen: fakeScreen(),
     camera: fakeCamera(),
     photoQueue: new InMemoryPhotoQueue(),

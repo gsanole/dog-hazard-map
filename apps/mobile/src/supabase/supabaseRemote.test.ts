@@ -358,3 +358,45 @@ describe('reporting problems', () => {
     await expect(remote.reportProblem({ kind: 'photo-stuck', detail: 'x', appVersion: '1.0.0' })).resolves.toBeUndefined();
   });
 });
+
+describe('showing a photo', () => {
+  it('gives the private photo address with the sign-in it needs', async () => {
+    const { remote } = setup({ session: validSession });
+
+    await expect(remote.photoSource('user-1/p1.jpg')).resolves.toEqual({
+      uri: `${URL}/storage/v1/object/authenticated/pin-photos/user-1/p1.jpg`,
+      headers: { Authorization: 'Bearer access-1', apikey: KEY },
+    });
+  });
+});
+
+describe('deleting a photo', () => {
+  it('deletes the file from the photo bucket', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(200, { message: 'Successfully deleted' }));
+
+    await remote.remove('user-1/p1.jpg');
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`${URL}/storage/v1/object/pin-photos/user-1/p1.jpg`);
+    expect(init.method).toBe('DELETE');
+    expect(init.headers.Authorization).toBe('Bearer access-1');
+    // Storage refuses "JSON" with an empty body, so a delete must not claim to be JSON.
+    expect(init.headers['Content-Type']).toBeUndefined();
+    expect(init.body).toBeUndefined();
+  });
+
+  it('counts a photo that is already gone as deleted', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(400, { statusCode: '404', error: 'not_found', message: 'Object not found' }));
+
+    await expect(remote.remove('user-1/p1.jpg')).resolves.toBeUndefined();
+  });
+
+  it('throws on other failures, so the delete is retried', async () => {
+    const { fetch, remote } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(503, { message: 'unavailable' }));
+
+    await expect(remote.remove('user-1/p1.jpg')).rejects.toThrow(/503/);
+  });
+});

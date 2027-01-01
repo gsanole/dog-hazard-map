@@ -68,6 +68,14 @@ const MIGRATIONS: string[] = [
   ALTER TABLE pins ADD COLUMN last_report_at INTEGER;
   ALTER TABLE pins ADD COLUMN aggression_decay_from INTEGER;
   `,
+  // 6: photo files to delete from storage (their pin was erased or cleared, or the photo removed).
+  `
+  CREATE TABLE IF NOT EXISTS photo_deletions (
+    path TEXT PRIMARY KEY NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_try_at INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 let opening: Promise<SQLite.SQLiteDatabase> | null = null;

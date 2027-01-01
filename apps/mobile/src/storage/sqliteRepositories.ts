@@ -4,6 +4,8 @@ import type {
   BehaviorLogRepository,
   LocalSyncStore,
   PendingPhoto,
+  PendingPhotoDeletion,
+  PhotoDeletionQueue,
   PhotoQueue,
   Pin,
   PinRepository,
@@ -165,6 +167,32 @@ export function sqlitePhotoQueue(db: Promise<SQLiteDatabase>): PhotoQueue {
     },
     async remove(pinId) {
       await (await db).runAsync('DELETE FROM photo_uploads WHERE pin_id = ?', pinId);
+    },
+  };
+}
+
+/** Photo files waiting to be deleted from storage, kept so deletes survive the app closing. */
+export function sqlitePhotoDeletionQueue(db: Promise<SQLiteDatabase>): PhotoDeletionQueue {
+  return {
+    async add(path) {
+      await (await db).runAsync('INSERT OR IGNORE INTO photo_deletions (path, attempts, next_try_at) VALUES (?, 0, 0)', path);
+    },
+    async list() {
+      const rows = await (await db).getAllAsync<{ path: string; attempts: number; next_try_at: number }>(
+        'SELECT * FROM photo_deletions',
+      );
+      return rows.map((r): PendingPhotoDeletion => ({ path: r.path, attempts: r.attempts, nextTryAt: r.next_try_at }));
+    },
+    async update(item) {
+      await (await db).runAsync(
+        'UPDATE photo_deletions SET attempts = ?, next_try_at = ? WHERE path = ?',
+        item.attempts,
+        item.nextTryAt,
+        item.path,
+      );
+    },
+    async remove(path) {
+      await (await db).runAsync('DELETE FROM photo_deletions WHERE path = ?', path);
     },
   };
 }
