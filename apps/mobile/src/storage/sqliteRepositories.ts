@@ -68,6 +68,10 @@ export function sqliteBehaviorLogRepository(db: Promise<SQLiteDatabase>): Behavi
     async erase(id: string, now: number) {
       await takeBack(await db, 'behavior_logs', id, now);
     },
+    async listActive() {
+      const rows = await (await db).getAllAsync<BehaviorLogRow>('SELECT * FROM behavior_logs WHERE deleted = 0');
+      return rows.map(rowToBehaviorLog);
+    },
   };
 }
 

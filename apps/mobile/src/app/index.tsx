@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
+import { behaviorLabel, regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
 import { useUserLocation } from '../location/useUserLocation';
 import { MapLayer, type MapLayerHandle } from '../map/MapLayer';
 import { SavedCard } from '../pins/SavedCard';
 import { usePins } from '../pins/usePins';
 import { RadialMenuOverlay } from '../radial/RadialMenuOverlay';
 import { useRadialMenu } from '../radial/useRadialMenu';
+import { DogLogButton, DogLogFilters } from '../behavior/BehaviorLayerControls';
+import { useBehaviorLayer } from '../behavior/useBehaviorLayer';
 import { useSync } from '../sync/useSync';
 import { HeadsUpBanner, WalkButton } from '../walk/WalkControls';
 import { useWalkMode } from '../walk/useWalkMode';
@@ -23,9 +25,18 @@ export default function HomeScreen() {
   const map = useRef<MapLayerHandle>(null);
   // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
   const requestSync = useRef<() => void>(() => {});
-  const { pins, justSaved, save, undo, addPhoto, applyChanges, reload } = usePins(() => requestSync.current());
-  const { status: syncStatus, stuckPhotos, request, retryPhotos } = useSync(reload);
+  // Bumped on every local change and sync, so the dog log re-reads.
+  const [logsVersion, setLogsVersion] = useState(0);
+  const { pins, justSaved, save, undo, addPhoto, applyChanges, reload } = usePins(() => {
+    setLogsVersion((v) => v + 1);
+    requestSync.current();
+  });
+  const { status: syncStatus, stuckPhotos, request, retryPhotos } = useSync(() => {
+    reload();
+    setLogsVersion((v) => v + 1);
+  });
   requestSync.current = request;
+  const dogLog = useBehaviorLayer(logsVersion);
 
   // Centre on you as positions arrive, until the first live GPS fix.
   // After that, leave the map where you put it.
@@ -62,6 +73,11 @@ export default function HomeScreen() {
     [pins],
   );
 
+  const mapLogs = useMemo(
+    () => dogLog.logs.map((l) => ({ id: l.id, latitude: l.latitude, longitude: l.longitude, label: behaviorLabel(l.optionId) })),
+    [dogLog.logs],
+  );
+
   return (
     <View style={styles.screen}>
       <GestureDetector gesture={gesture}>
@@ -71,6 +87,7 @@ export default function HomeScreen() {
             region={region}
             showsUserLocation={permission === 'granted'}
             pins={mapPins}
+            logs={mapLogs}
           />
         </View>
       </GestureDetector>
@@ -109,8 +126,15 @@ export default function HomeScreen() {
 
       {walk.banner && <HeadsUpBanner message={walk.banner} topInset={insets.top} />}
 
+      {dogLog.shown && (
+        <DogLogFilters filter={dogLog.filter} onRange={dogLog.setRange} onType={dogLog.toggleType} topInset={insets.top} />
+      )}
+
       {!justSaved && menu.phase === 'closed' && (
-        <WalkButton walking={walk.walking} onStart={walk.start} onStop={walk.stop} bottomInset={insets.bottom} />
+        <>
+          <WalkButton walking={walk.walking} onStart={walk.start} onStop={walk.stop} bottomInset={insets.bottom} />
+          <DogLogButton shown={dogLog.shown} onPress={dogLog.toggle} bottomInset={insets.bottom} />
+        </>
       )}
 
       <RadialMenuOverlay state={menu} />

@@ -62,4 +62,6 @@ export interface BehaviorLogRepository {
   save(log: BehaviorLog): Promise<void>;
   /** Takes back a log (the quick undo), the same way as for pins. */
   erase(id: string, now: number): Promise<void>;
+  /** Every log not deleted, for the behavior layer. */
+  listActive(): Promise<BehaviorLog[]>;
 }
