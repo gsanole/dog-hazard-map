@@ -106,3 +106,13 @@ export class InMemoryPhotoQueue implements PhotoQueue {
     this.items.delete(pinId);
   });
 }
+
+/** Records alerts instead of vibrating. */
+export function fakeAlerts() {
+  return { fire: jest.fn((_message: string, _type: 'vibration' | 'sound' | 'both') => {}) };
+}
+
+/** Records keep-awake calls instead of touching the real screen. */
+export function fakeScreen() {
+  return { keepAwake: jest.fn((_on: boolean) => {}) };
+}

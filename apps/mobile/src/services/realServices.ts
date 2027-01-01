@@ -1,8 +1,10 @@
 import Constants from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as ExpoHaptics from 'expo-haptics';
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { File } from 'expo-file-system';
 import { syncOnce, uploadPendingPhotos, type PhotoQueue } from '@dog-hazard-map/core';
+import { expoAlerts } from '../alerts/expoAlerts';
 import { expoLocationService } from '../location/expoLocationService';
 import { expoCamera } from '../photos/expoCamera';
 import { openDatabase } from '../storage/database';
@@ -33,6 +35,13 @@ export function createRealServices(): AppServices {
     },
     now,
     newId: () => Crypto.randomUUID(),
+    alerts: expoAlerts,
+    screen: {
+      keepAwake(on) {
+        const done = on ? activateKeepAwakeAsync('walk') : deactivateKeepAwake('walk');
+        done.catch(() => {});
+      },
+    },
     camera: expoCamera,
     photoQueue,
     sync: createSync(db, now, pins, photoQueue),
