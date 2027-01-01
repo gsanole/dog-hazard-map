@@ -11,6 +11,8 @@ import { RadialMenuOverlay } from '../radial/RadialMenuOverlay';
 import { useRadialMenu } from '../radial/useRadialMenu';
 import { DogLogButton, DogLogFilters } from '../behavior/BehaviorLayerControls';
 import { useBehaviorLayer } from '../behavior/useBehaviorLayer';
+import { SettingsButton, SettingsPanel } from '../settings/SettingsPanel';
+import { useSettings } from '../settings/useSettings';
 import { useSync } from '../sync/useSync';
 import { HeadsUpBanner, WalkButton } from '../walk/WalkControls';
 import { useWalkMode } from '../walk/useWalkMode';
@@ -57,7 +59,9 @@ export default function HomeScreen() {
     const record = await save(pick, latest.current, press);
     if (record) walk.noteLog(record.kind === 'pin' ? record.pin : record.log);
   };
-  const walk = useWalkMode(pins, isFresh ? position : null, applyChanges);
+  const prefs = useSettings();
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const walk = useWalkMode(pins, isFresh ? position : null, applyChanges, prefs.settings);
   const { gesture, state: menu } = useRadialMenu(onPick);
 
   const mapPins = useMemo(
@@ -136,6 +140,16 @@ export default function HomeScreen() {
           <DogLogButton shown={dogLog.shown} onPress={dogLog.toggle} bottomInset={insets.bottom} />
         </>
       )}
+
+      {menu.phase === 'closed' && <SettingsButton onPress={() => setSettingsOpen(true)} topInset={insets.top} />}
+      <SettingsPanel
+        visible={settingsOpen}
+        settings={prefs.settings}
+        soundBlocked={prefs.soundBlocked}
+        onStep={prefs.stepDistance}
+        onType={prefs.setAlertType}
+        onClose={() => setSettingsOpen(false)}
+      />
 
       <RadialMenuOverlay state={menu} />
 

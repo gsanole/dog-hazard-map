@@ -5,14 +5,23 @@ import type {
   LocationService,
   PhotoQueue,
   PinRepository,
+  AlertType,
+  Settings,
 } from '@dog-hazard-map/core';
 
-/** How an alert gets your attention (AC-A10). */
-export type AlertType = 'vibration' | 'sound' | 'both';
+export type { AlertType };
 
 /** Vibrates and/or plays a sound for a heads-up. */
 export interface AlertOutput {
   fire(message: string, type: AlertType): void;
+  /** Asks to play alert sounds (they go through notifications). true if allowed. */
+  allowSound(): Promise<boolean>;
+}
+
+/** Where settings live between launches. */
+export interface SettingsStore {
+  load(): Promise<Settings>;
+  save(settings: Settings): Promise<void>;
 }
 
 /** Takes or picks a photo and returns the shrunk file, or null if the person backed out. */
@@ -31,6 +40,7 @@ export interface AppServices {
   /** A new unique ID for a pin or log, made on the phone. */
   newId: () => string;
   alerts: AlertOutput;
+  settings: SettingsStore;
   /** Keeps the screen from locking (during a walk, so alerts keep working). */
   screen: { keepAwake(on: boolean): void };
   camera: PhotoCamera;

@@ -23,4 +23,11 @@ export const expoAlerts: AlertOutput = {
       }).catch(() => {});
     }
   },
+
+  async allowSound() {
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    const asked = await Notifications.requestPermissionsAsync({ ios: { allowSound: true, allowAlert: true } });
+    return asked.granted;
+  },
 };
