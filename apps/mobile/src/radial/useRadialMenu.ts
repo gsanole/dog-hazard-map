@@ -8,19 +8,22 @@ import {
   radialReducer,
   type RadialEvent,
   type RadialPick,
+  type Point,
   type RadialState,
 } from '@dog-hazard-map/core';
 
 /**
  * Wires the press-and-hold gesture to the radial menu's rules in core.
  * Returns the gesture to attach to the map and the menu's current state.
+ * `onPick` also gets the screen point where the hold started.
  */
-export function useRadialMenu(onPick: (pick: RadialPick) => void) {
+export function useRadialMenu(onPick: (pick: RadialPick, pressedAt: Point) => void) {
   const { width, height } = useWindowDimensions();
   const [state, setState] = useState<RadialState>(closedMenu);
 
   // The gesture callbacks are created once, so they read the latest values from refs.
   const stateRef = useRef<RadialState>(closedMenu);
+  const pressedAtRef = useRef<Point>({ x: 0, y: 0 });
   const screenRef = useRef({ width, height });
   screenRef.current = { width, height };
   const onPickRef = useRef(onPick);
@@ -36,13 +39,18 @@ export function useRadialMenu(onPick: (pick: RadialPick) => void) {
       .activateAfterLongPress(HOLD_TO_OPEN_MS)
       .runOnJS(true)
       .withTestId('radial-menu-gesture')
-      .onStart((e) => apply({ type: 'open', at: { x: e.x, y: e.y }, screen: screenRef.current }))
-      .onUpdate((e) => apply({ type: 'move', to: { x: e.x, y: e.y } }))
+      .onStart((e) => {
+        pressedAtRef.current = { x: e.x, y: e.y };
+        apply({ type: 'open', at: pressedAtRef.current, screen: screenRef.current });
+      })
+      .onUpdate((e) => {
+        apply({ type: 'move', to: { x: e.x, y: e.y } });
+      })
       .onFinalize(() => {
         if (stateRef.current.phase === 'closed') return;
         const pick = pickOnRelease(stateRef.current);
         apply({ type: 'release' });
-        if (pick) onPickRef.current(pick);
+        if (pick) onPickRef.current(pick, pressedAtRef.current);
       });
   }, []);
 

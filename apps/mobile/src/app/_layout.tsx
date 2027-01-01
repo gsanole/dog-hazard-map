@@ -1,15 +1,17 @@
+import { useState } from 'react';
 import { Stack } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { LocationServiceProvider } from '../location/LocationServiceContext';
-import { expoLocationService } from '../location/expoLocationService';
+import { AppServicesProvider } from '../services/AppServices';
+import { createRealServices } from '../services/realServices';
 
 export default function RootLayout() {
+  const [services] = useState(createRealServices);
   return (
     <GestureHandlerRootView style={styles.root}>
-      <LocationServiceProvider service={expoLocationService}>
+      <AppServicesProvider services={services}>
         <Stack screenOptions={{ headerShown: false }} />
-      </LocationServiceProvider>
+      </AppServicesProvider>
     </GestureHandlerRootView>
   );
 }

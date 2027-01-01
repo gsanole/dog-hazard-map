@@ -2,3 +2,5 @@
 // (pins, ghosts, aggression, alerts, sync) gets exported from here.
 export * from './location';
 export * from './radial';
+export * from './pins';
+export * from './platform';

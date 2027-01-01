@@ -2,14 +2,36 @@ import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { render } from '@testing-library/react-native';
-import type { LocationService } from '@dog-hazard-map/core';
-import { LocationServiceProvider } from '../location/LocationServiceContext';
+import { AppServicesProvider, type AppServices } from '../services/AppServices';
+import {
+  InMemoryBehaviorLogRepository,
+  InMemoryPinRepository,
+  TEST_NOW,
+  fakeHaptics,
+  fakeLocationService,
+  sequentialIds,
+} from './fakes';
+
+/** Fake services for a test. Pass only the ones the test cares about. */
+export function testServices(overrides: Partial<AppServices> = {}): AppServices {
+  return {
+    location: fakeLocationService(),
+    pins: new InMemoryPinRepository(),
+    behaviorLogs: new InMemoryBehaviorLogRepository(),
+    haptics: fakeHaptics(),
+    now: () => TEST_NOW,
+    newId: sequentialIds(),
+    ...overrides,
+  };
+}
 
 /** Renders a screen inside the same providers the app's root layout uses. */
-export async function renderScreen(ui: ReactElement, { location }: { location: LocationService }) {
-  return render(
+export async function renderScreen(ui: ReactElement, services: Partial<AppServices> = {}) {
+  const all = testServices(services);
+  const result = await render(
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-      <LocationServiceProvider service={location}>{ui}</LocationServiceProvider>
+      <AppServicesProvider services={all}>{ui}</AppServicesProvider>
     </GestureHandlerRootView>,
   );
+  return { ...result, services: all };
 }

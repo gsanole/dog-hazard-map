@@ -4,6 +4,8 @@ export interface Coordinates {
   longitude: number;
   /** Radius of uncertainty in meters, or null if the phone didn't say. */
   accuracyMeters: number | null;
+  /** When the phone took this fix, in ms since the epoch. */
+  timestamp: number;
 }
 
 /**
@@ -26,4 +28,6 @@ export interface LocationService {
   getLastKnownPosition(): Promise<Coordinates | null>;
   /** A fresh fix from GPS. Accurate, but can take a few seconds. null if none. */
   getCurrentPosition(): Promise<Coordinates | null>;
+  /** Calls `onUpdate` with each new fix as you move. Returns a function that stops watching. */
+  watchPosition(onUpdate: (position: Coordinates) => void): Promise<() => void>;
 }

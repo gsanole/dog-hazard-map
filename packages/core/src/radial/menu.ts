@@ -1,8 +1,12 @@
 import { RADIAL_CATEGORIES, type CategoryId } from './catalog';
 import { clampCenter, wedgeIndexAt, type Point, type Size } from './geometry';
 
-/** How long the thumb must hold still before the menu opens, in ms. */
-export const HOLD_TO_OPEN_MS = 500;
+/**
+ * How long the thumb must hold still before the menu opens, in ms.
+ * Kept under 500: the map library's own long press fires at 500 ms on iPhone
+ * and would take the touch away from the menu.
+ */
+export const HOLD_TO_OPEN_MS = 350;
 /** The thumb counts as "at the centre" within this distance of it. */
 export const ARM_RADIUS = 32;
 /** Inside this distance nothing is highlighted, so small wobbles don't pick. */

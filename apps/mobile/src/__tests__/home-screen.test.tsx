@@ -1,140 +1,126 @@
-import { screen, waitFor } from '@testing-library/react-native';
-import type { Coordinates, LocationPermission, LocationService } from '@dog-hazard-map/core';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import HomeScreen from '../app/index';
+import { fakeLocationService, fix } from '../test-utils/fakes';
 import { renderScreen } from '../test-utils/renderScreen';
 
-const here: Coordinates = { latitude: 43.0, longitude: -88.0, accuracyMeters: 10 };
-
-type FakeLocationService = LocationService & {
-  requestPermission: jest.Mock;
-  getLastKnownPosition: jest.Mock;
-  getCurrentPosition: jest.Mock;
+const here = fix(43.0, -88.0);
+const centreOfMap = () => {
+  const { latitude, longitude } = screen.getByTestId('map').props.region ?? {};
+  return { latitude, longitude };
 };
-
-function fakeLocationService(
-  permission: LocationPermission,
-  position: Coordinates | null = here,
-  lastKnown: Coordinates | null = null,
-): FakeLocationService {
-  return {
-    requestPermission: jest.fn().mockResolvedValue(permission),
-    getLastKnownPosition: jest.fn().mockResolvedValue(lastKnown),
-    getCurrentPosition: jest.fn().mockResolvedValue(position),
-  };
-}
-
 /** A promise that never settles, like a GPS fix that hasn't arrived yet. */
 const never = () => new Promise<never>(() => {});
 
-async function renderHome(service: LocationService) {
-  await renderScreen(<HomeScreen />, { location: service });
-}
-
 describe('Home screen', () => {
   it('shows the map', async () => {
-    await renderHome(fakeLocationService('granted'));
+    await renderScreen(<HomeScreen />);
 
     expect(screen.getByTestId('map')).toBeTruthy();
   });
 
   it('asks for location permission when it opens', async () => {
-    const service = fakeLocationService('granted');
+    const location = fakeLocationService();
 
-    await renderHome(service);
+    await renderScreen(<HomeScreen />, { location });
 
-    await waitFor(() => expect(service.requestPermission).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(location.requestPermission).toHaveBeenCalledTimes(1));
   });
 
   describe('when location is allowed', () => {
     it('shows your location on the map', async () => {
-      await renderHome(fakeLocationService('granted'));
+      await renderScreen(<HomeScreen />);
 
       await waitFor(() => expect(screen.getByTestId('map').props.showsUserLocation).toBe(true));
     });
 
     it('centres the map on you', async () => {
-      await renderHome(fakeLocationService('granted'));
+      await renderScreen(<HomeScreen />, { location: fakeLocationService({ current: here }) });
 
-      await waitFor(() => {
-        const region = screen.getByTestId('map').props.region;
-        expect(region.latitude).toBe(here.latitude);
-        expect(region.longitude).toBe(here.longitude);
-      });
+      await waitFor(() => expect(centreOfMap()).toEqual({ latitude: 43.0, longitude: -88.0 }));
     });
 
     it('does not show the location-off message', async () => {
-      const service = fakeLocationService('granted');
-      await renderHome(service);
-      await waitFor(() => expect(service.getCurrentPosition).toHaveBeenCalled());
+      const location = fakeLocationService();
+      await renderScreen(<HomeScreen />, { location });
+      await waitFor(() => expect(location.getCurrentPosition).toHaveBeenCalled());
 
       expect(screen.queryByText(/location is off/i)).toBeNull();
+    });
+
+    it('keeps following your position as you move', async () => {
+      const location = fakeLocationService();
+      await renderScreen(<HomeScreen />, { location });
+
+      await waitFor(() => expect(location.watchPosition).toHaveBeenCalledTimes(1));
+    });
+
+    it('does not pull the map back to you every time you move', async () => {
+      const location = fakeLocationService({ current: here });
+      await renderScreen(<HomeScreen />, { location });
+      await waitFor(() => expect(centreOfMap()).toEqual({ latitude: 43.0, longitude: -88.0 }));
+      await waitFor(() => expect(location.watchPosition).toHaveBeenCalled());
+
+      await act(async () => location.moveTo(fix(43.002, -88.002)));
+
+      await waitFor(() => expect(centreOfMap()).toEqual({ latitude: 43.0, longitude: -88.0 }));
     });
   });
 
   describe('when location is denied', () => {
     it('still shows the map', async () => {
-      await renderHome(fakeLocationService('denied'));
+      await renderScreen(<HomeScreen />, { location: fakeLocationService({ permission: 'denied' }) });
 
       expect(screen.getByTestId('map')).toBeTruthy();
     });
 
     it('explains what stops working', async () => {
-      await renderHome(fakeLocationService('denied'));
+      await renderScreen(<HomeScreen />, { location: fakeLocationService({ permission: 'denied' }) });
 
       expect(await screen.findByText(/location is off/i)).toBeTruthy();
     });
 
     it('does not try to read your position', async () => {
-      const service = fakeLocationService('denied');
-      await renderHome(service);
+      const location = fakeLocationService({ permission: 'denied' });
+      await renderScreen(<HomeScreen />, { location });
       await screen.findByText(/location is off/i);
 
-      expect(service.getLastKnownPosition).not.toHaveBeenCalled();
-      expect(service.getCurrentPosition).not.toHaveBeenCalled();
+      expect(location.getLastKnownPosition).not.toHaveBeenCalled();
+      expect(location.getCurrentPosition).not.toHaveBeenCalled();
+      expect(location.watchPosition).not.toHaveBeenCalled();
       expect(screen.getByTestId('map').props.showsUserLocation).toBe(false);
     });
   });
 
   describe('opening quickly on where you were last', () => {
-    const lastSeen: Coordinates = { latitude: 43.01, longitude: -88.01, accuracyMeters: 50 };
-    const centreOfMap = () => {
-      const { latitude, longitude } = screen.getByTestId('map').props.region ?? {};
-      return { latitude, longitude };
-    };
+    const lastSeen = fix(43.01, -88.01, { accuracyMeters: 50 });
 
     it('centres on your last known position before a fresh fix arrives', async () => {
-      const service = fakeLocationService('granted', here, lastSeen);
-      service.getCurrentPosition.mockImplementation(never);
+      const location = fakeLocationService({ current: here, lastKnown: lastSeen });
+      location.getCurrentPosition.mockImplementation(never);
 
-      await renderHome(service);
+      await renderScreen(<HomeScreen />, { location });
 
-      await waitFor(() =>
-        expect(centreOfMap()).toEqual({ latitude: lastSeen.latitude, longitude: lastSeen.longitude }),
-      );
+      await waitFor(() => expect(centreOfMap()).toEqual({ latitude: 43.01, longitude: -88.01 }));
     });
 
     it('moves to the fresh fix when it arrives', async () => {
-      await renderHome(fakeLocationService('granted', here, lastSeen));
+      await renderScreen(<HomeScreen />, { location: fakeLocationService({ current: here, lastKnown: lastSeen }) });
 
-      await waitFor(() =>
-        expect(centreOfMap()).toEqual({ latitude: here.latitude, longitude: here.longitude }),
-      );
+      await waitFor(() => expect(centreOfMap()).toEqual({ latitude: 43.0, longitude: -88.0 }));
     });
 
     it('waits for the fresh fix when the phone has no last known position', async () => {
-      await renderHome(fakeLocationService('granted', here, null));
+      await renderScreen(<HomeScreen />, { location: fakeLocationService({ current: here, lastKnown: null }) });
 
-      await waitFor(() =>
-        expect(centreOfMap()).toEqual({ latitude: here.latitude, longitude: here.longitude }),
-      );
+      await waitFor(() => expect(centreOfMap()).toEqual({ latitude: 43.0, longitude: -88.0 }));
     });
 
     it('stays on the last known position if no fresh fix comes', async () => {
-      const service = fakeLocationService('granted', null, lastSeen);
-      await renderHome(service);
-      await waitFor(() => expect(service.getCurrentPosition).toHaveBeenCalled());
+      const location = fakeLocationService({ current: null, lastKnown: lastSeen });
+      await renderScreen(<HomeScreen />, { location });
+      await waitFor(() => expect(location.getCurrentPosition).toHaveBeenCalled());
 
-      expect(centreOfMap()).toEqual({ latitude: lastSeen.latitude, longitude: lastSeen.longitude });
+      expect(centreOfMap()).toEqual({ latitude: 43.01, longitude: -88.01 });
     });
   });
 });
