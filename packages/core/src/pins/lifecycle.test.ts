@@ -28,6 +28,8 @@ function livePin(overrides: Partial<Pin> = {}): Pin {
     ghostStrength: null,
     lastGhostPassAt: null,
     aggressionLevel: null,
+    lastReportAt: null,
+    aggressionDecayFrom: null,
     photoPath: null,
     deleted: false,
     ...overrides,

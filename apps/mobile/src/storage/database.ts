@@ -62,6 +62,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE photo_uploads ADD COLUMN stuck INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE photo_uploads ADD COLUMN last_error TEXT;
   `,
+  // 5: aggression reports. last_report_at = the last counted report (one per day);
+  // aggression_decay_from = where the 0.5-per-2-weeks decay counts from.
+  `
+  ALTER TABLE pins ADD COLUMN last_report_at INTEGER;
+  ALTER TABLE pins ADD COLUMN aggression_decay_from INTEGER;
+  `,
 ];
 
 let opening: Promise<SQLite.SQLiteDatabase> | null = null;

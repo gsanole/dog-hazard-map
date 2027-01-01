@@ -4,6 +4,7 @@ import {
   alertMessage,
   checkPosition,
   initialWalkState,
+  noteLog as noteLogIn,
   type Coordinates,
   type Pin,
 } from '@dog-hazard-map/core';
@@ -17,7 +18,11 @@ const BANNER_MS = 6_000;
  * pins, and coming into range gives a heads-up (banner + vibration). Works
  * with the app open; background alerts come with a later step.
  */
-export function useWalkMode(pins: Pin[], position: Coordinates | null) {
+export function useWalkMode(
+  pins: Pin[],
+  position: Coordinates | null,
+  onPinsChanged: (changed: Pin[]) => void = () => {},
+) {
   const { alerts, screen, now } = useServices();
   const [walking, setWalking] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
@@ -25,6 +30,9 @@ export function useWalkMode(pins: Pin[], position: Coordinates | null) {
   const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pinsRef = useRef(pins);
   pinsRef.current = pins;
+  const onPinsChangedRef = useRef(onPinsChanged);
+  onPinsChangedRef.current = onPinsChanged;
+  const walkingRef = useRef(false);
 
   const check = useCallback(
     (fix: Coordinates) => {
@@ -36,6 +44,8 @@ export function useWalkMode(pins: Pin[], position: Coordinates | null) {
         now: now(),
       });
       state.current = result.state;
+      // Ghosts weakened by an ignored pass (FR-16).
+      if (result.changedPins.length > 0) onPinsChangedRef.current(result.changedPins);
       if (!result.alert) return;
 
       const byId = new Map(pinsRef.current.map((p) => [p.id, p]));
@@ -70,13 +80,20 @@ export function useWalkMode(pins: Pin[], position: Coordinates | null) {
 
   const start = useCallback(() => {
     state.current = initialWalkState;
+    walkingRef.current = true;
     setWalking(true);
   }, []);
 
   const stop = useCallback(() => {
+    walkingRef.current = false;
     setWalking(false);
     setBanner(null);
   }, []);
 
-  return { walking, banner, start, stop };
+  /** Something was logged here; ghosts being passed nearby weren't ignored. */
+  const noteLog = useCallback((where: { latitude: number; longitude: number }) => {
+    if (walkingRef.current) state.current = noteLogIn(state.current, where);
+  }, []);
+
+  return { walking, banner, start, stop, noteLog };
 }

@@ -37,3 +37,5 @@ export const pickSniffedHard = () => {
   const r = (60 * Math.PI) / 180;
   return holdAndDrag(mid, [downBy(OPEN), mid, { x: mid.x + Math.sin(r) * PICK, y: mid.y - Math.cos(r) * PICK }]);
 };
+/** Hazard › Aggressive or dangerous animal: out to Hazard, back, then right (the second of four options). */
+export const pickAggressive = () => holdAndDrag(mid, [leftBy(OPEN), mid, rightBy(PICK)]);

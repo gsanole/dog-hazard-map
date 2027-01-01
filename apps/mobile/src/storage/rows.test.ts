@@ -16,6 +16,8 @@ const pin: Pin = {
   ghostStrength: null,
   lastGhostPassAt: null,
   aggressionLevel: 1,
+  lastReportAt: null,
+  aggressionDecayFrom: null,
   photoPath: 'user-1/p1.jpg',
   deleted: false,
 };

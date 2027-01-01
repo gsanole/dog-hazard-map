@@ -9,6 +9,7 @@ import {
   distanceMeters,
   feetToMeters,
   initialWalkState,
+  noteLog,
   type WalkState,
 } from './alerts';
 
@@ -37,6 +38,8 @@ const pin = (where: { latitude: number; longitude: number }, over: Partial<Pin> 
   ghostStrength: null,
   lastGhostPassAt: null,
   aggressionLevel: null,
+  lastReportAt: null,
+  aggressionDecayFrom: null,
   photoPath: null,
   deleted: false,
   ...over,
@@ -182,5 +185,59 @@ describe('alertMessage', () => {
 
   it('counts several', () => {
     expect(alertMessage([pin(HOME), pin(HOME, { categoryId: 'found', optionId: 'poop' })])).toBe('Heads up: 2 spots ahead');
+  });
+});
+
+describe('ghost passes in walk mode (AC-G3, AC-G5, AC-G6)', () => {
+  const NOON = new Date(2026, 5, 15, 12, 0, 0).getTime();
+  const ghost = (over: Partial<Pin> = {}) => pin(HOME, { state: 'ghost', ghostStrength: 3, ...over });
+
+  function pass(g: Pin, start: WalkState = initialWalkState, at = NOON, logNear = false) {
+    let state = start;
+    const changed: Pin[] = [];
+    let current = g;
+    const spots = [north(300), north(80), north(200)];
+    spots.forEach((s, i) => {
+      if (logNear && i === 2) state = noteLog(state, north(20));
+      const r = checkPosition({ state, pins: [current], fix: fixAt(s), dialFt: 100, now: at + i * 60_000 });
+      state = r.state;
+      for (const p of r.changedPins) {
+        changed.push(p);
+        current = p;
+      }
+    });
+    return { state, changed, current };
+  }
+
+  it('an ignored pass lowers the ghost’s strength by 1, and never alerts', () => {
+    const { changed } = pass(ghost());
+    expect(changed).toHaveLength(1);
+    expect(changed[0]).toMatchObject({ ghostStrength: 2, lastGhostPassAt: NOON + 2 * 60_000 });
+  });
+
+  it('just coming near a ghost is not a pass until you leave beyond 1.5x', () => {
+    const r = checkPosition({ state: initialWalkState, pins: [ghost()], fix: fixAt(north(80)), dialFt: 100, now: NOON });
+    expect(r.changedPins).toEqual([]);
+    expect(r.entered).toEqual([]);
+  });
+
+  it('a second pass the same day does not count', () => {
+    const { changed } = pass(ghost({ lastGhostPassAt: NOON - 60 * 60_000 }));
+    expect(changed).toEqual([]);
+  });
+
+  it('a pass the next day counts again', () => {
+    const { changed } = pass(ghost({ lastGhostPassAt: NOON - 24 * 60 * 60_000 }));
+    expect(changed[0].ghostStrength).toBe(2);
+  });
+
+  it('at strength 0 the ghost is removed', () => {
+    const { changed } = pass(ghost({ ghostStrength: 1 }));
+    expect(changed[0]).toMatchObject({ ghostStrength: 0, state: 'cleared' });
+  });
+
+  it('a log within 75 ft during the pass means it was not ignored', () => {
+    const { changed } = pass(ghost(), initialWalkState, NOON, true);
+    expect(changed).toEqual([]);
   });
 });

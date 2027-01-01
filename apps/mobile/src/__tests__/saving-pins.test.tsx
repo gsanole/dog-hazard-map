@@ -125,6 +125,8 @@ describe('Saving a pin from the radial menu', () => {
       ghostStrength: null,
       lastGhostPassAt: null,
       aggressionLevel: null,
+      lastReportAt: null,
+      aggressionDecayFrom: null,
       photoPath: null,
       deleted: false,
     };
