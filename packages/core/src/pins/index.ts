@@ -4,3 +4,4 @@ export * from './records';
 export * from './undo';
 export * from './lifecycle';
 export * from './aggression';
+export * from './behaviorLayer';

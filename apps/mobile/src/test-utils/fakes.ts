@@ -70,6 +70,10 @@ export class InMemoryPinRepository implements PinRepository {
 
 export class InMemoryBehaviorLogRepository implements BehaviorLogRepository {
   readonly logs = new Map<string, BehaviorLog>();
+  constructor(initial: BehaviorLog[] = []) {
+    initial.forEach((l) => this.logs.set(l.id, l));
+  }
+  listActive = jest.fn(async () => [...this.logs.values()].filter((l) => !l.deleted));
   save = jest.fn(async (log: BehaviorLog) => {
     this.logs.set(log.id, log);
   });

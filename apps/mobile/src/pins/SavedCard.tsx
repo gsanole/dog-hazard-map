@@ -47,7 +47,7 @@ export function SavedCard({
     isPin ? null : 'private to you',
     saved.effect === 'refreshed' ? `refreshed ${affectedLabel} nearby` : null,
     saved.effect === 'revived' ? `brought back ${affectedLabel} nearby` : null,
-    saved.effect === 'already-today' ? 'one report per day counts' : null,
+    saved.effect === 'already-today' ? 'one report per day counts; kept in your dog log' : null,
     approximate ? 'approximate spot' : null,
   ]
     .filter(Boolean)

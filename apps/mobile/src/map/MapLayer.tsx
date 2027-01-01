@@ -14,6 +14,14 @@ export interface MapPin {
   ghost: boolean;
 }
 
+/** A private dog-behavior log, drawn small so pins stay the focus. */
+export interface MapLog {
+  id: string;
+  latitude: number;
+  longitude: number;
+  label: string;
+}
+
 export interface MapLayerProps {
   /** Where the map looks. Leave out to use the provider's default view. */
   region?: Region;
@@ -21,6 +29,8 @@ export interface MapLayerProps {
   /** false freezes panning and zooming, e.g. while the radial menu is open. */
   interactive?: boolean;
   pins?: MapPin[];
+  /** The behavior layer, when shown. */
+  logs?: MapLog[];
 }
 
 export interface MapLayerHandle {
@@ -34,7 +44,7 @@ export interface MapLayerHandle {
  * Switching to Google later means changing this file, not the screens.
  */
 export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLayer(
-  { region, showsUserLocation, interactive = true, pins = [] },
+  { region, showsUserLocation, interactive = true, pins = [], logs = [] },
   ref,
 ) {
   const map = useRef<MapView>(null);
@@ -82,6 +92,18 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
           />
         </Marker>
       ))}
+      {logs.map((log) => (
+        <Marker
+          key={`log-${log.id}`}
+          testID={`log-${log.id}`}
+          coordinate={{ latitude: log.latitude, longitude: log.longitude }}
+          anchor={{ x: 0.5, y: 0.5 }}
+          title={log.label}
+          tracksViewChanges={false}
+        >
+          <View style={styles.log} />
+        </Marker>
+      ))}
     </MapView>
   );
 });
@@ -102,4 +124,12 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
   },
   approximate: { borderStyle: 'dashed' },
+  log: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+    backgroundColor: '#16A34A',
+  },
 });

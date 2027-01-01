@@ -4,8 +4,10 @@ import {
   advancePins,
   applyBehavior,
   choosePinLocation,
+  logForRepeatReport,
   recordFromPick,
   reportAggression,
+  type BehaviorLog,
   type Coordinates,
   type Pin,
   type RadialPick,
@@ -27,6 +29,8 @@ export interface JustSaved {
   effect?: 'raised' | 'already-today' | 'refreshed' | 'revived';
   affected?: Pin;
   previous?: Pin;
+  /** A same-day repeat report, kept in the dog log instead (FR-18). */
+  extraLog?: BehaviorLog;
 }
 
 /** How often live pins are checked for expiry while the app is open. */
@@ -88,7 +92,8 @@ export function usePins(onChange: () => void = () => {}) {
       let saved: JustSaved;
       if (pick.categoryId === 'hazard' && pick.optionId === 'aggressive-animal') {
         // Near an existing aggressive pin this counts toward it (AC-K6, AC-K7).
-        const report = reportAggression({ pins: pinsRef.current, location, id: services.newId(), now });
+        const id = services.newId();
+        const report = reportAggression({ pins: pinsRef.current, location, id, now });
         const record = { kind: 'pin' as const, pin: report.pin };
         if (report.kind === 'new') {
           setPins((current) => [...current, report.pin]);
@@ -99,7 +104,10 @@ export function usePins(onChange: () => void = () => {}) {
           await services.pins.save(report.pin);
           saved = { record, savedAt: now, effect: 'raised', affected: report.pin, previous: report.previous };
         } else {
-          saved = { record, savedAt: now, effect: 'already-today', affected: report.pin };
+          // No pin was made, so the log takes its id.
+          const extraLog = logForRepeatReport({ location, id, now });
+          await services.behaviorLogs.save(extraLog);
+          saved = { record, savedAt: now, effect: 'already-today', affected: report.pin, extraLog };
         }
       } else {
         const record = recordFromPick({ pick, location, id: services.newId(), now });
@@ -177,9 +185,13 @@ export function usePins(onChange: () => void = () => {}) {
     if (!justSaved) return;
     clearUndoTimer(undoTimer);
     setJustSaved(null);
-    const { record, previous, effect } = justSaved;
+    const { record, previous, effect, extraLog } = justSaved;
     const now = services.now();
-    if (effect === 'already-today') return;
+    if (effect === 'already-today') {
+      if (extraLog) await services.behaviorLogs.erase(extraLog.id, now);
+      onChangeRef.current();
+      return;
+    }
     // Put back a pin this save changed. A newer edit time makes the old version win on sync.
     if (previous) {
       const restored = { ...previous, updatedAt: now };
