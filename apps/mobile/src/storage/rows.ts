@@ -84,3 +84,17 @@ export function behaviorLogToRow(log: BehaviorLog): BehaviorLogRow {
     deleted: log.deleted ? 1 : 0,
   };
 }
+
+export function rowToBehaviorLog(row: BehaviorLogRow): BehaviorLog {
+  return {
+    id: row.id,
+    optionId: row.option_id,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    accuracyMeters: row.accuracy_m,
+    approximate: row.approximate === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    deleted: row.deleted === 1,
+  };
+}

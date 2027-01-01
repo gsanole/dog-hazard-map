@@ -58,7 +58,7 @@ export class InMemoryPinRepository implements PinRepository {
   save = jest.fn(async (pin: Pin) => {
     this.pins.set(pin.id, pin);
   });
-  erase = jest.fn(async (id: string) => {
+  erase = jest.fn(async (id: string, _now: number) => {
     this.pins.delete(id);
   });
   listActive = jest.fn(async () =>
@@ -71,7 +71,7 @@ export class InMemoryBehaviorLogRepository implements BehaviorLogRepository {
   save = jest.fn(async (log: BehaviorLog) => {
     this.logs.set(log.id, log);
   });
-  erase = jest.fn(async (id: string) => {
+  erase = jest.fn(async (id: string, _now: number) => {
     this.logs.delete(id);
   });
 }

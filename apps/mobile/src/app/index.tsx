@@ -9,6 +9,7 @@ import { SavedCard } from '../pins/SavedCard';
 import { usePins } from '../pins/usePins';
 import { RadialMenuOverlay } from '../radial/RadialMenuOverlay';
 import { useRadialMenu } from '../radial/useRadialMenu';
+import { useSync } from '../sync/useSync';
 import { INK, MUTED_INK, pinColor } from '../theme/colors';
 
 /** How much ground the map shows around you, in meters. */
@@ -18,7 +19,11 @@ export default function HomeScreen() {
   const { permission, position, isFresh } = useUserLocation();
   const insets = useSafeAreaInsets();
   const map = useRef<MapLayerHandle>(null);
-  const { pins, justSaved, save, undo } = usePins();
+  // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
+  const requestSync = useRef<() => void>(() => {});
+  const { pins, justSaved, save, undo, reload } = usePins(() => requestSync.current());
+  const { status: syncStatus, request } = useSync(reload);
+  requestSync.current = request;
 
   // Centre on you as positions arrive, until the first live GPS fix.
   // After that, leave the map where you put it.
@@ -76,6 +81,12 @@ export default function HomeScreen() {
         </View>
       )}
 
+      {syncStatus.state === 'not-synced' && (
+        <View style={[styles.chip, { top: insets.top + 12 }]} accessibilityLiveRegion="polite">
+          <Text style={styles.chipText}>Not synced · saved on this phone</Text>
+        </View>
+      )}
+
       <RadialMenuOverlay state={menu} />
 
       {justSaved && menu.phase === 'closed' && (
@@ -101,6 +112,15 @@ const styles = StyleSheet.create({
     elevation: 4,
     gap: 4,
   },
+  chip: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: '#FEF3C7',
+  },
+  chipText: { fontSize: 13, fontWeight: '600', color: '#78350F' },
   cardTitle: { fontSize: 16, fontWeight: '700', color: INK },
   cardBody: { fontSize: 14, lineHeight: 20, color: MUTED_INK },
 });

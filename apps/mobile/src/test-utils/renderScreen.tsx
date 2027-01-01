@@ -21,6 +21,7 @@ export function testServices(overrides: Partial<AppServices> = {}): AppServices 
     haptics: fakeHaptics(),
     now: () => TEST_NOW,
     newId: sequentialIds(),
+    sync: null,
     ...overrides,
   };
 }

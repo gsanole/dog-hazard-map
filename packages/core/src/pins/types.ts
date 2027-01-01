@@ -42,8 +42,11 @@ export interface BehaviorLog extends PinLocation {
 /** Where pins are kept. The app plugs in SQLite; tests plug in an in-memory fake. */
 export interface PinRepository {
   save(pin: Pin): Promise<void>;
-  /** Removes a pin completely, leaving no record. Only for the quick undo. */
-  erase(id: string): Promise<void>;
+  /**
+   * Takes back a pin (the quick undo). Gone for good if it was never sent;
+   * if the server already has it, a deleted marker is sent so it goes there too.
+   */
+  erase(id: string, now: number): Promise<void>;
   /** Pins to show on the map: not deleted, not cleared. */
   listActive(): Promise<Pin[]>;
 }
@@ -51,6 +54,6 @@ export interface PinRepository {
 /** Where behavior logs are kept. */
 export interface BehaviorLogRepository {
   save(log: BehaviorLog): Promise<void>;
-  /** Removes a log completely, leaving no record. Only for the quick undo. */
-  erase(id: string): Promise<void>;
+  /** Takes back a log (the quick undo), the same way as for pins. */
+  erase(id: string, now: number): Promise<void>;
 }

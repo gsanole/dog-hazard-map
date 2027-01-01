@@ -1,5 +1,5 @@
 import type { BehaviorLog, Pin } from '@dog-hazard-map/core';
-import { behaviorLogToRow, pinToRow, rowToPin } from './rows';
+import { behaviorLogToRow, pinToRow, rowToBehaviorLog, rowToPin } from './rows';
 
 const pin: Pin = {
   id: 'p1',
@@ -59,5 +59,20 @@ describe('behavior log rows', () => {
       updated_at: 2,
       deleted: 0,
     });
+  });
+
+  it('comes back exactly as it went in', () => {
+    const log: BehaviorLog = {
+      id: 'b2',
+      optionId: 'reacted',
+      latitude: 43.2,
+      longitude: -88.1,
+      accuracyMeters: 7,
+      approximate: true,
+      createdAt: 10,
+      updatedAt: 20,
+      deleted: true,
+    };
+    expect(rowToBehaviorLog(behaviorLogToRow(log))).toEqual(log);
   });
 });

@@ -4,3 +4,4 @@ export * from './location';
 export * from './radial';
 export * from './pins';
 export * from './platform';
+export * from './sync/sync';
