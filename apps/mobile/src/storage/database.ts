@@ -1,0 +1,59 @@
+import * as SQLite from 'expo-sqlite';
+
+/**
+ * Each entry upgrades the database by one version. Never edit a shipped
+ * migration; add a new one at the end instead.
+ */
+const MIGRATIONS: string[] = [
+  // 1: pins and behavior logs
+  `
+  CREATE TABLE IF NOT EXISTS pins (
+    id TEXT PRIMARY KEY NOT NULL,
+    category_id TEXT NOT NULL,
+    option_id TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    accuracy_m REAL,
+    approximate INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    expires_at INTEGER,
+    state TEXT NOT NULL,
+    ghost_strength INTEGER,
+    last_ghost_pass_at INTEGER,
+    aggression_level REAL,
+    deleted INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS behavior_logs (
+    id TEXT PRIMARY KEY NOT NULL,
+    option_id TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    accuracy_m REAL,
+    approximate INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted INTEGER NOT NULL DEFAULT 0
+  );
+  `,
+];
+
+let opening: Promise<SQLite.SQLiteDatabase> | null = null;
+
+/** Opens the app's database once and brings it up to the latest version. */
+export function openDatabase(): Promise<SQLite.SQLiteDatabase> {
+  opening ??= (async () => {
+    const db = await SQLite.openDatabaseAsync('dog-hazard-map.db');
+    await db.execAsync('PRAGMA journal_mode = WAL;');
+    const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
+    const current = row?.user_version ?? 0;
+    for (let version = current; version < MIGRATIONS.length; version++) {
+      await db.withTransactionAsync(async () => {
+        await db.execAsync(MIGRATIONS[version]);
+        await db.execAsync(`PRAGMA user_version = ${version + 1}`);
+      });
+    }
+    return db;
+  })();
+  return opening;
+}

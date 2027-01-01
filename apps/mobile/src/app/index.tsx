@@ -1,41 +1,66 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RADIAL_CATEGORIES, regionAround, type RadialPick } from '@dog-hazard-map/core';
+import { regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
 import { useUserLocation } from '../location/useUserLocation';
-import { MapLayer } from '../map/MapLayer';
+import { MapLayer, type MapLayerHandle } from '../map/MapLayer';
+import { SavedCard } from '../pins/SavedCard';
+import { usePins } from '../pins/usePins';
 import { RadialMenuOverlay } from '../radial/RadialMenuOverlay';
 import { useRadialMenu } from '../radial/useRadialMenu';
-import { INK, MUTED_INK } from '../theme/colors';
+import { INK, MUTED_INK, pinColor } from '../theme/colors';
 
 /** How much ground the map shows around you, in meters. */
 const VIEW_SPAN_METERS = 300;
-/** How long the "Picked" message stays up, in ms. */
-const PICKED_MESSAGE_MS = 3000;
 
 export default function HomeScreen() {
-  const { permission, position } = useUserLocation();
+  const { permission, position, isFresh } = useUserLocation();
   const insets = useSafeAreaInsets();
-  const region = position ? regionAround(position, VIEW_SPAN_METERS) : undefined;
+  const map = useRef<MapLayerHandle>(null);
+  const { pins, justSaved, save, undo } = usePins();
 
-  const [lastPick, setLastPick] = useState<RadialPick | null>(null);
-  const { gesture, state: menu } = useRadialMenu(setLastPick);
-
+  // Centre on you as positions arrive, until the first live GPS fix.
+  // After that, leave the map where you put it.
+  const [region, setRegion] = useState<Region | undefined>(undefined);
+  const centredOnFresh = useRef(false);
   useEffect(() => {
-    if (!lastPick) return;
-    const timer = setTimeout(() => setLastPick(null), PICKED_MESSAGE_MS);
-    return () => clearTimeout(timer);
-  }, [lastPick]);
+    if (!position || centredOnFresh.current) return;
+    setRegion(regionAround(position, VIEW_SPAN_METERS));
+    if (isFresh) centredOnFresh.current = true;
+  }, [position, isFresh]);
+
+  // The newest fix, read at the moment of saving.
+  const latest = useRef(position);
+  latest.current = position;
+
+  const onPick = async (pick: RadialPick, pressedAt: Point) => {
+    const press = await map.current?.coordinateAt(pressedAt) ?? null;
+    await save(pick, latest.current, press);
+  };
+  const { gesture, state: menu } = useRadialMenu(onPick);
+
+  const mapPins = useMemo(
+    () =>
+      pins.map((p) => ({
+        id: p.id,
+        latitude: p.latitude,
+        longitude: p.longitude,
+        color: pinColor(p),
+        approximate: p.approximate,
+      })),
+    [pins],
+  );
 
   return (
     <View style={styles.screen}>
       <GestureDetector gesture={gesture}>
         <View style={styles.screen} collapsable={false}>
           <MapLayer
+            ref={map}
             region={region}
             showsUserLocation={permission === 'granted'}
-            interactive={menu.phase === 'closed'}
+            pins={mapPins}
           />
         </View>
       </GestureDetector>
@@ -52,23 +77,11 @@ export default function HomeScreen() {
 
       <RadialMenuOverlay state={menu} />
 
-      {lastPick && (
-        <View
-          style={[styles.card, styles.picked, { bottom: insets.bottom + 24 }]}
-          accessibilityLiveRegion="polite"
-        >
-          <Text style={styles.cardTitle}>Picked: {describePick(lastPick)}</Text>
-          <Text style={styles.cardBody}>Saving pins comes in the next milestone.</Text>
-        </View>
+      {justSaved && menu.phase === 'closed' && (
+        <SavedCard saved={justSaved} onUndo={undo} bottomInset={insets.bottom} />
       )}
     </View>
   );
-}
-
-function describePick(pick: RadialPick): string {
-  const category = RADIAL_CATEGORIES.find((c) => c.id === pick.categoryId);
-  const option = category?.options.find((o) => o.id === pick.optionId);
-  return `${category?.label ?? pick.categoryId} › ${option?.label ?? pick.optionId}`;
 }
 
 const styles = StyleSheet.create({
@@ -87,7 +100,6 @@ const styles = StyleSheet.create({
     elevation: 4,
     gap: 4,
   },
-  picked: { top: undefined },
   cardTitle: { fontSize: 16, fontWeight: '700', color: INK },
   cardBody: { fontSize: 14, lineHeight: 20, color: MUTED_INK },
 });

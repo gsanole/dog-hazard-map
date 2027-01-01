@@ -11,18 +11,26 @@ export const expoLocationService: LocationService = {
   async getLastKnownPosition(): Promise<Coordinates | null> {
     try {
       const last = await Location.getLastKnownPositionAsync();
-      return last ? toCoordinates(last.coords) : null;
+      return last ? toCoordinates(last) : null;
     } catch {
       return null;
     }
   },
 
+  async watchPosition(onUpdate) {
+    const subscription = await Location.watchPositionAsync(
+      { accuracy: Location.Accuracy.High, distanceInterval: 3 },
+      (fix) => onUpdate(toCoordinates(fix)),
+    );
+    return () => subscription.remove();
+  },
+
   async getCurrentPosition(): Promise<Coordinates | null> {
     try {
-      const { coords } = await Location.getCurrentPositionAsync({
+      const fix = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
-      return toCoordinates(coords);
+      return toCoordinates(fix);
     } catch {
       // No fix right now (indoors, GPS off). The map still works without it.
       return null;
@@ -30,10 +38,11 @@ export const expoLocationService: LocationService = {
   },
 };
 
-function toCoordinates(coords: Location.LocationObjectCoords): Coordinates {
+function toCoordinates({ coords, timestamp }: Location.LocationObject): Coordinates {
   return {
     latitude: coords.latitude,
     longitude: coords.longitude,
     accuracyMeters: coords.accuracy ?? null,
+    timestamp,
   };
 }

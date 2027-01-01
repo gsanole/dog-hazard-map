@@ -1,51 +1,17 @@
-import { screen, act } from '@testing-library/react-native';
-import { createGestureController } from 'react-native-gesture-handler/jest-utils';
-import { COMMIT_DISTANCE, type LocationService } from '@dog-hazard-map/core';
+import { screen } from '@testing-library/react-native';
 import HomeScreen from '../app/index';
 import { renderScreen } from '../test-utils/renderScreen';
-
-// Jest's default window is 750 x 1334, so its middle is a safe place to open the ring.
-const mid = { x: 375, y: 667 };
-
-const grantedService: LocationService = {
-  requestPermission: jest.fn().mockResolvedValue('granted'),
-  getLastKnownPosition: jest.fn().mockResolvedValue(null),
-  getCurrentPosition: jest.fn().mockResolvedValue({ latitude: 43, longitude: -88, accuracyMeters: 5 }),
-};
-
-async function renderHome() {
-  await renderScreen(<HomeScreen />, { location: grantedService });
-}
-
-type Step = { x: number; y: number };
-
-/**
- * Holds at `start` until the menu opens, moves through `path`,
- * then lets go unless `finish` is false (to look at the menu mid-gesture).
- */
-async function holdAndDrag(start: Step, path: Step[], finish = true) {
-  const gesture = createGestureController('radial-menu-gesture');
-  await act(async () => {
-    gesture.begin(start);
-    gesture.activate(start);
-    for (const p of path) gesture.update(p);
-    if (finish) gesture.end(path.at(-1) ?? start);
-  });
-}
-
-const leftBy = (d: number) => ({ x: mid.x - d, y: mid.y });
-const upBy = (d: number) => ({ x: mid.x, y: mid.y - d });
-const downBy = (d: number) => ({ x: mid.x, y: mid.y + d });
+import { OPEN, PICK, downBy, holdAndDrag, leftBy, mid, upBy } from '../test-utils/gestures';
 
 describe('Radial menu on the home screen', () => {
   it('is hidden until you hold on the map', async () => {
-    await renderHome();
+    await renderScreen(<HomeScreen />);
 
     expect(screen.queryByText('Hazard')).toBeNull();
   });
 
   it('shows the four categories while you hold, with Social marked coming soon', async () => {
-    await renderHome();
+    await renderScreen(<HomeScreen />);
 
     await holdAndDrag(mid, [], false);
 
@@ -57,7 +23,7 @@ describe('Radial menu on the home screen', () => {
   });
 
   it('asks you to slide to the centre when you press at the edge', async () => {
-    await renderHome();
+    await renderScreen(<HomeScreen />);
 
     await holdAndDrag({ x: 5, y: mid.y }, [], false);
 
@@ -65,37 +31,37 @@ describe('Radial menu on the home screen', () => {
   });
 
   it('shows Hazard options after dragging out to the edge of Hazard', async () => {
-    await renderHome();
+    await renderScreen(<HomeScreen />);
 
-    await holdAndDrag(mid, [leftBy(COMMIT_DISTANCE + 5)], false);
+    await holdAndDrag(mid, [leftBy(OPEN)], false);
 
     expect(screen.getByText('Glass')).toBeTruthy();
     expect(screen.getByText('Chemicals or road salt')).toBeTruthy();
   });
 
   it('picks Glass: out to Hazard, back to the centre, up to Glass, let go', async () => {
-    await renderHome();
+    await renderScreen(<HomeScreen />);
 
-    await holdAndDrag(mid, [leftBy(COMMIT_DISTANCE + 5), mid, upBy(110)]);
+    await holdAndDrag(mid, [leftBy(OPEN), mid, upBy(PICK)]);
 
-    expect(screen.getByText(/Hazard.*Glass/)).toBeTruthy();
+    expect(await screen.findByText('Saved: Glass')).toBeTruthy();
     expect(screen.queryByText('Chemicals or road salt')).toBeNull();
   });
 
   it('picks a Dog behavior option from its six slices', async () => {
-    await renderHome();
+    await renderScreen(<HomeScreen />);
 
-    await holdAndDrag(mid, [downBy(COMMIT_DISTANCE + 5), mid, downBy(110)]);
+    await holdAndDrag(mid, [downBy(OPEN), mid, downBy(PICK)]);
 
-    expect(screen.getByText(/Dog behavior.*Pulled or lunged/)).toBeTruthy();
+    expect(await screen.findByText('Logged: Pulled or lunged')).toBeTruthy();
   });
 
   it('picks nothing when you let go near the centre', async () => {
-    await renderHome();
+    const { services } = await renderScreen(<HomeScreen />);
 
-    await holdAndDrag(mid, [leftBy(COMMIT_DISTANCE + 5), mid]);
+    await holdAndDrag(mid, [leftBy(OPEN), mid]);
 
-    expect(screen.queryByText(/Hazard.*Glass/)).toBeNull();
-    expect(screen.queryByText('Glass')).toBeNull();
+    expect(screen.queryByText(/Saved:/)).toBeNull();
+    expect(services.pins.save).not.toHaveBeenCalled();
   });
 });

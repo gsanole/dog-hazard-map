@@ -1,0 +1,87 @@
+import type {
+  BehaviorLog,
+  BehaviorLogRepository,
+  Coordinates,
+  Haptics,
+  LocationPermission,
+  LocationService,
+  Pin,
+  PinRepository,
+} from '@dog-hazard-map/core';
+
+/** A fixed "now" for tests, so fixes and pins have predictable times. */
+export const TEST_NOW = 1_767_000_000_000;
+
+export function fix(latitude: number, longitude: number, overrides: Partial<Coordinates> = {}): Coordinates {
+  return { latitude, longitude, accuracyMeters: 8, timestamp: TEST_NOW, ...overrides };
+}
+
+export type FakeLocationService = LocationService & {
+  requestPermission: jest.Mock;
+  getLastKnownPosition: jest.Mock;
+  getCurrentPosition: jest.Mock;
+  watchPosition: jest.Mock;
+  /** Sends a new fix to everything watching, as if you walked somewhere. */
+  moveTo(position: Coordinates): void;
+};
+
+export function fakeLocationService({
+  permission = 'granted',
+  current = fix(43, -88),
+  lastKnown = null,
+}: {
+  permission?: LocationPermission;
+  current?: Coordinates | null;
+  lastKnown?: Coordinates | null;
+} = {}): FakeLocationService {
+  const watchers = new Set<(p: Coordinates) => void>();
+  return {
+    requestPermission: jest.fn().mockResolvedValue(permission),
+    getLastKnownPosition: jest.fn().mockResolvedValue(lastKnown),
+    getCurrentPosition: jest.fn().mockResolvedValue(current),
+    watchPosition: jest.fn(async (onUpdate: (p: Coordinates) => void) => {
+      watchers.add(onUpdate);
+      return () => watchers.delete(onUpdate);
+    }),
+    moveTo(position) {
+      watchers.forEach((w) => w(position));
+    },
+  };
+}
+
+/** Keeps pins in memory, like SQLite would, so tests can look inside. */
+export class InMemoryPinRepository implements PinRepository {
+  readonly pins = new Map<string, Pin>();
+  constructor(initial: Pin[] = []) {
+    initial.forEach((p) => this.pins.set(p.id, p));
+  }
+  save = jest.fn(async (pin: Pin) => {
+    this.pins.set(pin.id, pin);
+  });
+  erase = jest.fn(async (id: string) => {
+    this.pins.delete(id);
+  });
+  listActive = jest.fn(async () =>
+    [...this.pins.values()].filter((p) => !p.deleted && p.state !== 'cleared'),
+  );
+}
+
+export class InMemoryBehaviorLogRepository implements BehaviorLogRepository {
+  readonly logs = new Map<string, BehaviorLog>();
+  save = jest.fn(async (log: BehaviorLog) => {
+    this.logs.set(log.id, log);
+  });
+  erase = jest.fn(async (id: string) => {
+    this.logs.delete(id);
+  });
+}
+
+export function fakeHaptics(): Haptics & { confirm: jest.Mock } {
+  return { confirm: jest.fn() };
+}
+
+/** IDs that read clearly in test failures: id-1, id-2, ... */
+export function sequentialIds() {
+  let n = 0;
+  return () => `id-${++n}`;
+}
