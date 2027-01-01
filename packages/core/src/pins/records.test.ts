@@ -19,7 +19,7 @@ describe('recordFromPick', () => {
         approximate: false,
         createdAt: now,
         updatedAt: now,
-        expiresAt: null,
+        expiresAt: now + 14 * 24 * 60 * 60 * 1000,
         state: 'live',
         ghostStrength: null,
         lastGhostPassAt: null,
@@ -29,9 +29,10 @@ describe('recordFromPick', () => {
     });
   });
 
-  it('turns a Found pick into a live pin', () => {
+  it('turns a Found pick into a live pin that expires on its schedule', () => {
     const record = recordFromPick({ pick: { categoryId: 'found', optionId: 'poop' }, location, id: 'p2', now });
     expect(record.kind).toBe('pin');
+    expect(record.kind === 'pin' && record.pin.expiresAt).toBe(now + 3 * 24 * 60 * 60 * 1000);
   });
 
   it('starts an aggressive animal pin at level 1', () => {
@@ -42,6 +43,7 @@ describe('recordFromPick', () => {
       now,
     });
     expect(record.kind === 'pin' && record.pin.aggressionLevel).toBe(1);
+    expect(record.kind === 'pin' && record.pin.expiresAt).toBeNull();
   });
 
   it('turns a Dog behavior pick into a private behavior log, not a pin', () => {

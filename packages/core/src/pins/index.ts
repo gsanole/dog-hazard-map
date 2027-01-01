@@ -2,3 +2,4 @@ export * from './types';
 export * from './placement';
 export * from './records';
 export * from './undo';
+export * from './lifecycle';

@@ -68,6 +68,14 @@ describe('Saving a pin from the radial menu', () => {
     expect(screen.getByRole('button', { name: /undo/i })).toBeTruthy();
   });
 
+  it('says how long the pin will stay live', async () => {
+    await renderReady();
+
+    await pickGlass();
+
+    expect(await screen.findByText(/expires in 2 weeks/)).toBeTruthy();
+  });
+
   it('erases the pin completely when you tap Undo', async () => {
     const pins = new InMemoryPinRepository();
     await renderReady({ pins });
