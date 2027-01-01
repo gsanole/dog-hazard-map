@@ -1,0 +1,81 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { INK, MUTED_INK } from '../theme/colors';
+
+/** The Start/Stop walk button, plus the note that alerts need the app open for now. */
+export function WalkButton({
+  walking,
+  onStart,
+  onStop,
+  bottomInset,
+}: {
+  walking: boolean;
+  onStart: () => void;
+  onStop: () => void;
+  bottomInset: number;
+}) {
+  return (
+    <View style={[styles.wrap, { bottom: bottomInset + 24 }]} pointerEvents="box-none">
+      {walking && <Text style={styles.note}>Walking · keep the app open for alerts</Text>}
+      <Pressable
+        onPress={walking ? onStop : onStart}
+        accessibilityRole="button"
+        accessibilityLabel={walking ? 'Stop walk' : 'Start walk'}
+        style={[styles.button, walking && styles.stop]}
+      >
+        <Text style={[styles.text, walking && styles.stopText]}>{walking ? 'Stop walk' : 'Start walk'}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/** The heads-up at the top of the map. */
+export function HeadsUpBanner({ message, topInset }: { message: string; topInset: number }) {
+  return (
+    <View style={[styles.banner, { top: topInset + 12 }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+      <Text style={styles.bannerText}>{message}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { position: 'absolute', left: 16, alignItems: 'flex-start', gap: 8 },
+  button: {
+    height: 52,
+    paddingHorizontal: 22,
+    borderRadius: 26,
+    backgroundColor: INK,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
+  },
+  stop: { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: INK },
+  text: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  stopText: { color: INK },
+  note: {
+    fontSize: 13,
+    color: MUTED_INK,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+  banner: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    padding: 16,
+    borderRadius: 18,
+    backgroundColor: '#B45309',
+    shadowColor: '#000',
+    shadowOpacity: 0.25,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+  },
+  bannerText: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', textAlign: 'center' },
+});

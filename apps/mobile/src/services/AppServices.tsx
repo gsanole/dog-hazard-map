@@ -7,6 +7,14 @@ import type {
   PinRepository,
 } from '@dog-hazard-map/core';
 
+/** How an alert gets your attention (AC-A10). */
+export type AlertType = 'vibration' | 'sound' | 'both';
+
+/** Vibrates and/or plays a sound for a heads-up. */
+export interface AlertOutput {
+  fire(message: string, type: AlertType): void;
+}
+
 /** Takes or picks a photo and returns the shrunk file, or null if the person backed out. */
 export interface PhotoCamera {
   take(source: 'camera' | 'library'): Promise<string | null>;
@@ -22,6 +30,9 @@ export interface AppServices {
   now: () => number;
   /** A new unique ID for a pin or log, made on the phone. */
   newId: () => string;
+  alerts: AlertOutput;
+  /** Keeps the screen from locking (during a walk, so alerts keep working). */
+  screen: { keepAwake(on: boolean): void };
   camera: PhotoCamera;
   /** Photos waiting to upload. */
   photoQueue: PhotoQueue;

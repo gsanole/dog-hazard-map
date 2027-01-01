@@ -6,3 +6,4 @@ export * from './pins';
 export * from './platform';
 export * from './sync/sync';
 export * from './photos';
+export * from './alerts';

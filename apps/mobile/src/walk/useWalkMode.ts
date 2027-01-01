@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  DEFAULT_ALERT_DISTANCE_FT,
+  alertMessage,
+  checkPosition,
+  initialWalkState,
+  type Coordinates,
+  type Pin,
+} from '@dog-hazard-map/core';
+import { useServices } from '../services/AppServices';
+
+/** How long the heads-up banner stays after the last alert. */
+const BANNER_MS = 6_000;
+
+/**
+ * Walk mode: while it's on, every new location reading is checked against the
+ * pins, and coming into range gives a heads-up (banner + vibration). Works
+ * with the app open; background alerts come with a later step.
+ */
+export function useWalkMode(pins: Pin[], position: Coordinates | null) {
+  const { alerts, screen, now } = useServices();
+  const [walking, setWalking] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const state = useRef(initialWalkState);
+  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pinsRef = useRef(pins);
+  pinsRef.current = pins;
+
+  const check = useCallback(
+    (fix: Coordinates) => {
+      const result = checkPosition({
+        state: state.current,
+        pins: pinsRef.current,
+        fix,
+        dialFt: DEFAULT_ALERT_DISTANCE_FT,
+        now: now(),
+      });
+      state.current = result.state;
+      if (!result.alert) return;
+
+      const byId = new Map(pinsRef.current.map((p) => [p.id, p]));
+      const inGroup = result.alert.pinIds.map((id) => byId.get(id)).filter((p): p is Pin => !!p);
+      const message = alertMessage(inGroup);
+      setBanner(message);
+      if (bannerTimer.current) clearTimeout(bannerTimer.current);
+      bannerTimer.current = setTimeout(() => setBanner(null), BANNER_MS);
+      if (result.buzz) alerts.fire(message, 'vibration');
+    },
+    [alerts, now],
+  );
+
+  // Each new reading while walking. Starting a walk checks the current spot straight away.
+  useEffect(() => {
+    if (walking && position) check(position);
+  }, [walking, position, check]);
+
+  // The screen stays on while walking; a locked phone would pause the alerts.
+  useEffect(() => {
+    if (!walking) return;
+    screen.keepAwake(true);
+    return () => screen.keepAwake(false);
+  }, [walking, screen]);
+
+  useEffect(
+    () => () => {
+      if (bannerTimer.current) clearTimeout(bannerTimer.current);
+    },
+    [],
+  );
+
+  const start = useCallback(() => {
+    state.current = initialWalkState;
+    setWalking(true);
+  }, []);
+
+  const stop = useCallback(() => {
+    setWalking(false);
+    setBanner(null);
+  }, []);
+
+  return { walking, banner, start, stop };
+}

@@ -8,9 +8,11 @@ import {
   InMemoryPhotoQueue,
   InMemoryPinRepository,
   TEST_NOW,
+  fakeAlerts,
   fakeCamera,
   fakeHaptics,
   fakeLocationService,
+  fakeScreen,
   sequentialIds,
 } from './fakes';
 
@@ -23,6 +25,8 @@ export function testServices(overrides: Partial<AppServices> = {}): AppServices 
     haptics: fakeHaptics(),
     now: () => TEST_NOW,
     newId: sequentialIds(),
+    alerts: fakeAlerts(),
+    screen: fakeScreen(),
     camera: fakeCamera(),
     photoQueue: new InMemoryPhotoQueue(),
     sync: null,

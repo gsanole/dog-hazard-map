@@ -10,6 +10,8 @@ import { usePins } from '../pins/usePins';
 import { RadialMenuOverlay } from '../radial/RadialMenuOverlay';
 import { useRadialMenu } from '../radial/useRadialMenu';
 import { useSync } from '../sync/useSync';
+import { HeadsUpBanner, WalkButton } from '../walk/WalkControls';
+import { useWalkMode } from '../walk/useWalkMode';
 import { INK, MUTED_INK, pinColor } from '../theme/colors';
 
 /** How much ground the map shows around you, in meters. */
@@ -44,6 +46,7 @@ export default function HomeScreen() {
     await save(pick, latest.current, press);
   };
   const { gesture, state: menu } = useRadialMenu(onPick);
+  const walk = useWalkMode(pins, isFresh ? position : null);
 
   const mapPins = useMemo(
     () =>
@@ -101,6 +104,12 @@ export default function HomeScreen() {
           </Text>
           <Text style={[styles.chipText, styles.chipAction]}>Retry</Text>
         </Pressable>
+      )}
+
+      {walk.banner && <HeadsUpBanner message={walk.banner} topInset={insets.top} />}
+
+      {!justSaved && menu.phase === 'closed' && (
+        <WalkButton walking={walk.walking} onStart={walk.start} onStop={walk.stop} bottomInset={insets.bottom} />
       )}
 
       <RadialMenuOverlay state={menu} />
