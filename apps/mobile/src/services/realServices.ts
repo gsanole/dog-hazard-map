@@ -8,6 +8,7 @@ import { expoAlerts } from '../alerts/expoAlerts';
 import { expoLocationService } from '../location/expoLocationService';
 import { expoCamera } from '../photos/expoCamera';
 import { kvSettingsStore } from '../settings/kvSettingsStore';
+import { kvOnboardingStore } from '../onboarding/kvOnboardingStore';
 import { openDatabase } from '../storage/database';
 import {
   sqliteBehaviorLogRepository,
@@ -38,6 +39,7 @@ export function createRealServices(): AppServices {
     newId: () => Crypto.randomUUID(),
     alerts: expoAlerts,
     settings: kvSettingsStore,
+    onboarding: kvOnboardingStore,
     screen: {
       keepAwake(on) {
         const done = on ? activateKeepAwakeAsync('walk') : deactivateKeepAwake('walk');

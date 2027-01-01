@@ -4,6 +4,8 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { behaviorLabel, regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
 import { useUserLocation } from '../location/useUserLocation';
+import { FirstLaunch } from '../onboarding/FirstLaunch';
+import { useOnboarding } from '../onboarding/useOnboarding';
 import { MapLayer, type MapLayerHandle } from '../map/MapLayer';
 import { SavedCard } from '../pins/SavedCard';
 import { usePins } from '../pins/usePins';
@@ -22,7 +24,8 @@ import { INK, MUTED_INK, pinColor } from '../theme/colors';
 const VIEW_SPAN_METERS = 300;
 
 export default function HomeScreen() {
-  const { permission, position, isFresh } = useUserLocation();
+  const firstLaunch = useOnboarding();
+  const { permission, position, isFresh } = useUserLocation(firstLaunch.locationAllowed);
   const insets = useSafeAreaInsets();
   const map = useRef<MapLayerHandle>(null);
   // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
@@ -96,6 +99,21 @@ export default function HomeScreen() {
         </View>
       </GestureDetector>
 
+      {firstLaunch.locationPutOff && (
+        <View style={[styles.card, { top: insets.top + 72 }]}>
+          <Text style={styles.cardTitle}>Location is off for now</Text>
+          <Text style={styles.cardBody}>Press where things are to log them. Turn on location for alerts on walks.</Text>
+          <Pressable
+            onPress={firstLaunch.turnOnLocation}
+            accessibilityRole="button"
+            accessibilityLabel="Turn on location"
+            style={styles.cardButton}
+          >
+            <Text style={styles.cardButtonText}>Turn on location</Text>
+          </Pressable>
+        </View>
+      )}
+
       {permission === 'denied' && (
         <View style={[styles.card, { top: insets.top + 12 }]} accessibilityRole="alert">
           <Text style={styles.cardTitle}>Location is off</Text>
@@ -156,6 +174,7 @@ export default function HomeScreen() {
       {justSaved && menu.phase === 'closed' && (
         <SavedCard saved={justSaved} onUndo={undo} onAddPhoto={addPhoto} bottomInset={insets.bottom} />
       )}
+      {firstLaunch.showFlow && <FirstLaunch onFinish={firstLaunch.finish} />}
     </View>
   );
 }
@@ -189,4 +208,13 @@ const styles = StyleSheet.create({
   chipAction: { textDecorationLine: 'underline' },
   cardTitle: { fontSize: 16, fontWeight: '700', color: INK },
   cardBody: { fontSize: 14, lineHeight: 20, color: MUTED_INK },
+  cardButton: {
+    marginTop: 8,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: INK,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
 });

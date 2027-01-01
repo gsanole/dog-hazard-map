@@ -6,6 +6,7 @@ import type {
   PhotoQueue,
   PinRepository,
   AlertType,
+  OnboardingState,
   Settings,
 } from '@dog-hazard-map/core';
 
@@ -16,6 +17,12 @@ export interface AlertOutput {
   fire(message: string, type: AlertType): void;
   /** Asks to play alert sounds (they go through notifications). true if allowed. */
   allowSound(): Promise<boolean>;
+}
+
+/** Remembers the first-launch flow between launches. null = never finished. */
+export interface OnboardingStore {
+  load(): Promise<OnboardingState | null>;
+  save(state: OnboardingState): Promise<void>;
 }
 
 /** Where settings live between launches. */
@@ -41,6 +48,7 @@ export interface AppServices {
   newId: () => string;
   alerts: AlertOutput;
   settings: SettingsStore;
+  onboarding: OnboardingStore;
   /** Keeps the screen from locking (during a walk, so alerts keep working). */
   screen: { keepAwake(on: boolean): void };
   camera: PhotoCamera;

@@ -8,3 +8,4 @@ export * from './sync/sync';
 export * from './photos';
 export * from './alerts';
 export * from './settings/settings';
+export * from './onboarding/onboarding';
