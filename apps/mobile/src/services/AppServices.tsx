@@ -3,7 +3,9 @@ import type {
   BehaviorLogRepository,
   Haptics,
   LocationService,
+  PhotoDeletionQueue,
   PhotoQueue,
+  Pin,
   PinRepository,
   AlertType,
   OnboardingState,
@@ -52,6 +54,10 @@ export interface AppServices {
   /** Keeps the screen from locking (during a walk, so alerts keep working). */
   screen: { keepAwake(on: boolean): void };
   camera: PhotoCamera;
+  /** Where to load a pin's photo from: the copy on the phone, else the uploaded one. null = none. */
+  photoSource(pin: Pin): Promise<{ uri: string; headers?: Record<string, string> } | null>;
+  /** Photo files to delete from storage. */
+  photoDeletions: PhotoDeletionQueue;
   /** Photos waiting to upload. */
   photoQueue: PhotoQueue;
   /** Runs one full sync with the server, or null when no server is set up. */

@@ -5,3 +5,4 @@ export * from './undo';
 export * from './lifecycle';
 export * from './aggression';
 export * from './behaviorLayer';
+export * from './pinFacts';

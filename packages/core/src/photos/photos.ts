@@ -97,6 +97,7 @@ export async function uploadPendingPhotos({
   now,
   retryStuck = false,
   report = () => {},
+  discard = async () => {},
 }: {
   queue: PhotoQueue;
   local: LocalSyncStore;
@@ -107,6 +108,8 @@ export async function uploadPendingPhotos({
   retryStuck?: boolean;
   /** Called once when a photo becomes stuck. */
   report?: (problem: StuckPhotoReport) => void;
+  /** Deletes an uploaded file nobody wants any more (removed, or its pin deleted, mid-upload). */
+  discard?: (path: string) => Promise<void>;
 }): Promise<{ uploaded: number; nextRetryAt: number | null; stuck: number }> {
   const due = (await queue.list()).filter((p) => p.nextTryAt <= now || (retryStuck && p.stuck));
   if (due.length === 0) return { uploaded: 0, ...(await waiting(queue, now)) };
@@ -125,7 +128,16 @@ export async function uploadPendingPhotos({
     try {
       const path = photoStoragePath(await uploader.userId(), pin.id);
       await uploader.upload(path, photo.localUri);
-      await savePin({ ...pin, photoPath: path, updatedAt: now });
+      // The upload takes a while. If the photo was removed, or its pin deleted,
+      // in the meantime, the file that just went up isn't wanted: delete it again.
+      const stillQueued = (await queue.list()).some((p) => p.pinId === photo.pinId && p.localUri === photo.localUri);
+      const latest = (await local.getRow('pins', pin.id)) as Pin | undefined;
+      if (!stillQueued || !latest || latest.deleted || latest.state === 'cleared') {
+        await discard(path);
+        await queue.remove(photo.pinId);
+        continue;
+      }
+      await savePin({ ...latest, photoPath: path, updatedAt: now });
       await queue.remove(photo.pinId);
       uploaded++;
     } catch (e) {

@@ -4,6 +4,7 @@ import {
   advancePins,
   applyBehavior,
   choosePinLocation,
+  clearPin,
   logForRepeatReport,
   recordFromPick,
   reportAggression,
@@ -208,14 +209,117 @@ export function usePins(onChange: () => void = () => {}) {
     onChangeRef.current();
   }, [justSaved, services]);
 
-  /** Saves pins changed elsewhere (ghost passes during a walk). Cleared ones leave the map. */
+  /**
+   * A pin's photo is no longer wanted: drop it if it hasn't uploaded yet, and
+   * queue the uploaded file for deletion from storage.
+   */
+  const forgetPhoto = useCallback(
+    async (pin: Pin) => {
+      await services.photoQueue.remove(pin.id);
+      if (pin.photoPath) await services.photoDeletions.add(pin.photoPath);
+    },
+    [services],
+  );
+
+  /** Saves pins changed elsewhere (ghost passes during a walk). Cleared ones leave the map, photo and all. */
   const applyChanges = useCallback(
-    async (changed: Pin[]) => {
-      if (changed.length === 0) return;
+    async (incoming: Pin[]) => {
+      if (incoming.length === 0) return;
+      const changed: Pin[] = [];
+      for (const pin of incoming) {
+        if (pin.state === 'cleared' && pin.photoPath) {
+          await forgetPhoto(pin);
+          changed.push({ ...pin, photoPath: null });
+        } else {
+          changed.push(pin);
+        }
+      }
       const byId = new Map(changed.map((p) => [p.id, p]));
       setPins((current) => current.map((p) => byId.get(p.id) ?? p).filter((p) => p.state !== 'cleared'));
       for (const pin of changed) await services.pins.save(pin);
       onChangeRef.current();
+    },
+    [services, forgetPhoto],
+  );
+
+  /** Clear pin / Remove: erased within 10 minutes of logging, else live → ghost → cleared. */
+  const clear = useCallback(
+    async (pin: Pin) => {
+      const now = services.now();
+      const result = clearPin(pin, now);
+      if (result.kind === 'erase') {
+        setPins((current) => current.filter((p) => p.id !== pin.id));
+        await forgetPhoto(pin);
+        await services.pins.erase(pin.id, now);
+        onChangeRef.current();
+      } else {
+        await applyChanges([result.pin]);
+      }
+    },
+    [services, applyChanges, forgetPhoto],
+  );
+
+  /** Put a pin somewhere new by hand. A spot placed by hand is no longer approximate. */
+  const move = useCallback(
+    async (pin: Pin, to: { latitude: number; longitude: number }) => {
+      await applyChanges([
+        { ...pin, latitude: to.latitude, longitude: to.longitude, approximate: false, updatedAt: services.now() },
+      ]);
+    },
+    [services, applyChanges],
+  );
+
+  /** Report again from the pin sheet: counts toward that pin, once a day. */
+  const reportAgain = useCallback(
+    async (pin: Pin): Promise<'raised' | 'already-today'> => {
+      const now = services.now();
+      const report = reportAggression({
+        pins: [pin],
+        location: { latitude: pin.latitude, longitude: pin.longitude, accuracyMeters: pin.accuracyMeters, approximate: pin.approximate },
+        id: services.newId(),
+        now,
+      });
+      if (report.kind === 'raised') {
+        await applyChanges([report.pin]);
+        return 'raised';
+      }
+      if (report.kind === 'already-today') {
+        await services.behaviorLogs.save(
+          logForRepeatReport({
+            location: { latitude: pin.latitude, longitude: pin.longitude, accuracyMeters: pin.accuracyMeters, approximate: pin.approximate },
+            id: services.newId(),
+            now,
+          }),
+        );
+        onChangeRef.current();
+      }
+      return 'already-today';
+    },
+    [services, applyChanges],
+  );
+
+  /** Remove photo: deletes just the photo; the pin stays. */
+  const removePhoto = useCallback(
+    async (pin: Pin) => {
+      await forgetPhoto(pin);
+      await applyChanges([{ ...pin, photoPath: null, updatedAt: services.now() }]);
+    },
+    [services, forgetPhoto, applyChanges],
+  );
+
+  /** A photo for a pin saved earlier. Returns true if one was taken or picked. */
+  const addPhotoTo = useCallback(
+    async (pinId: string, source: 'camera' | 'library') => {
+      let uri: string | null = null;
+      try {
+        uri = await services.camera.take(source);
+      } catch {
+        uri = null;
+      }
+      if (!uri) return false;
+      await services.photoQueue.add({ pinId, localUri: uri, attempts: 0, nextTryAt: 0, rejections: 0, stuck: false, lastError: null });
+      onChangeRef.current();
+      return true;
     },
     [services],
   );
@@ -226,7 +330,7 @@ export function usePins(onChange: () => void = () => {}) {
     setPins(loaded);
   }, [services.pins]);
 
-  return { pins, justSaved, save, undo, addPhoto, applyChanges, reload };
+  return { pins, justSaved, save, undo, addPhoto, applyChanges, clear, move, reportAgain, addPhotoTo, removePhoto, reload };
 }
 
 function clearUndoTimer(timer: { current: ReturnType<typeof setTimeout> | null }) {

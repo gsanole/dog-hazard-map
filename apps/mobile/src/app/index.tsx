@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { behaviorLabel, regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
+import { behaviorLabel, pinFacts, regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
 import { useUserLocation } from '../location/useUserLocation';
 import { FirstLaunch } from '../onboarding/FirstLaunch';
 import { useOnboarding } from '../onboarding/useOnboarding';
 import { MapLayer, type MapLayerHandle } from '../map/MapLayer';
+import { EmptyMapCard, MoveBar, PinSheet } from '../pins/PinSheet';
 import { SavedCard } from '../pins/SavedCard';
 import { usePins } from '../pins/usePins';
 import { RadialMenuOverlay } from '../radial/RadialMenuOverlay';
@@ -28,11 +29,15 @@ export default function HomeScreen() {
   const { permission, position, isFresh } = useUserLocation(firstLaunch.locationAllowed);
   const insets = useSafeAreaInsets();
   const map = useRef<MapLayerHandle>(null);
+  const window = useWindowDimensions();
+  // The pin sheet, and move mode for the pin it shows.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [moving, setMoving] = useState(false);
   // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
   const requestSync = useRef<() => void>(() => {});
   // Bumped on every local change and sync, so the dog log re-reads.
   const [logsVersion, setLogsVersion] = useState(0);
-  const { pins, justSaved, save, undo, addPhoto, applyChanges, reload } = usePins(() => {
+  const { pins, justSaved, save, undo, addPhoto, applyChanges, clear, move, reportAgain, addPhotoTo, removePhoto, reload } = usePins(() => {
     setLogsVersion((v) => v + 1);
     requestSync.current();
   });
@@ -67,6 +72,16 @@ export default function HomeScreen() {
   const walk = useWalkMode(pins, isFresh ? position : null, applyChanges, prefs.settings);
   const { gesture, state: menu } = useRadialMenu(onPick);
 
+  const selectedPin = selectedId ? pins.find((p) => p.id === selectedId) ?? null : null;
+
+  /** Move mode's "Put it here": the pin goes to whatever is in the middle of the map. */
+  const placeMovedPin = async () => {
+    if (!selectedPin) return;
+    const spot = await map.current?.coordinateAt({ x: window.width / 2, y: window.height / 2 });
+    if (spot) await move(selectedPin, spot);
+    setMoving(false);
+  };
+
   const mapPins = useMemo(
     () =>
       pins.map((p) => ({
@@ -95,6 +110,10 @@ export default function HomeScreen() {
             showsUserLocation={permission === 'granted'}
             pins={mapPins}
             logs={mapLogs}
+            onPinPress={(id) => {
+              setMoving(false);
+              setSelectedId(id);
+            }}
           />
         </View>
       </GestureDetector>
@@ -152,7 +171,7 @@ export default function HomeScreen() {
         <DogLogFilters filter={dogLog.filter} onRange={dogLog.setRange} onType={dogLog.toggleType} topInset={insets.top} />
       )}
 
-      {!justSaved && menu.phase === 'closed' && (
+      {!justSaved && menu.phase === 'closed' && !selectedPin && (
         <>
           <WalkButton walking={walk.walking} onStart={walk.start} onStop={walk.stop} bottomInset={insets.bottom} />
           <DogLogButton shown={dogLog.shown} onPress={dogLog.toggle} bottomInset={insets.bottom} />
@@ -174,6 +193,39 @@ export default function HomeScreen() {
       {justSaved && menu.phase === 'closed' && (
         <SavedCard saved={justSaved} onUndo={undo} onAddPhoto={addPhoto} bottomInset={insets.bottom} />
       )}
+      {pins.length === 0 && !justSaved && menu.phase === 'closed' && !firstLaunch.showFlow && (
+        <EmptyMapCard topInset={insets.top} />
+      )}
+
+      {selectedPin && !moving && !justSaved && (
+        <PinSheet
+          pin={selectedPin}
+          dialFt={prefs.settings.alertDistanceFt}
+          bottomInset={insets.bottom}
+          onClose={() => setSelectedId(null)}
+          onClear={async () => {
+            setSelectedId(null);
+            await clear(selectedPin);
+          }}
+          onMove={() => {
+            map.current?.centerOn(selectedPin);
+            setMoving(true);
+          }}
+          onReportAgain={() => reportAgain(selectedPin)}
+          onAddPhoto={(source) => addPhotoTo(selectedPin.id, source)}
+          onRemovePhoto={() => removePhoto(selectedPin)}
+        />
+      )}
+      {selectedPin && moving && (
+        <MoveBar
+          label={pinFacts(selectedPin, Date.now(), prefs.settings.alertDistanceFt).title}
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          onCancel={() => setMoving(false)}
+          onPlace={placeMovedPin}
+        />
+      )}
+
       {firstLaunch.showFlow && <FirstLaunch onFinish={firstLaunch.finish} />}
     </View>
   );

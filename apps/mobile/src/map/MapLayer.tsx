@@ -31,11 +31,15 @@ export interface MapLayerProps {
   pins?: MapPin[];
   /** The behavior layer, when shown. */
   logs?: MapLog[];
+  /** A pin was tapped. */
+  onPinPress?: (id: string) => void;
 }
 
 export interface MapLayerHandle {
   /** The map coordinate under a point on screen, or null if the map can't say. */
   coordinateAt(point: Point): Promise<{ latitude: number; longitude: number } | null>;
+  /** Moves the map so this spot is in the middle. */
+  centerOn(spot: { latitude: number; longitude: number }): void;
 }
 
 /**
@@ -44,7 +48,7 @@ export interface MapLayerHandle {
  * Switching to Google later means changing this file, not the screens.
  */
 export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLayer(
-  { region, showsUserLocation, interactive = true, pins = [], logs = [] },
+  { region, showsUserLocation, interactive = true, pins = [], logs = [], onPinPress },
   ref,
 ) {
   const map = useRef<MapView>(null);
@@ -57,6 +61,9 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
       } catch {
         return null;
       }
+    },
+    centerOn(spot) {
+      map.current?.animateCamera?.({ center: spot }, { duration: 300 });
     },
   }));
 
@@ -82,6 +89,7 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
           anchor={{ x: 0.5, y: 0.5 }}
           opacity={pin.ghost ? GHOST_OPACITY : 1}
           tracksViewChanges={false}
+          onPress={() => onPinPress?.(pin.id)}
         >
           <View
             style={[

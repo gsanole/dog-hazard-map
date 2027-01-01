@@ -148,3 +148,18 @@ export class InMemoryOnboardingStore {
     this.saved = s;
   });
 }
+
+/** Photo deletions in memory. */
+export class InMemoryPhotoDeletionQueue {
+  readonly items = new Map<string, { path: string; attempts: number; nextTryAt: number }>();
+  add = jest.fn(async (path: string) => {
+    if (!this.items.has(path)) this.items.set(path, { path, attempts: 0, nextTryAt: 0 });
+  });
+  list = jest.fn(async () => [...this.items.values()]);
+  update = jest.fn(async (d: { path: string; attempts: number; nextTryAt: number }) => {
+    this.items.set(d.path, d);
+  });
+  remove = jest.fn(async (path: string) => {
+    this.items.delete(path);
+  });
+}

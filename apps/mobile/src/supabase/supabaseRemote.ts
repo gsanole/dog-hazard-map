@@ -66,7 +66,12 @@ export function createSupabaseRemote({
   sessions,
   now,
   readFile,
-}: Options): RemoteStore & PhotoUploader & { reportProblem(problem: ProblemReport): Promise<void> } {
+}: Options): RemoteStore &
+  PhotoUploader & {
+    reportProblem(problem: ProblemReport): Promise<void>;
+    photoSource(path: string): Promise<{ uri: string; headers: Record<string, string> }>;
+    remove(path: string): Promise<void>;
+  } {
   let session: StoredSession | null = null;
 
   type Init = { method: string; headers?: Record<string, string>; body?: unknown };
@@ -74,9 +79,11 @@ export function createSupabaseRemote({
   /** Bytes (a photo) are sent as-is with the caller's Content-Type; anything else is sent as JSON. */
   async function call(path: string, init: Init, token?: string) {
     const isBytes = init.body instanceof ArrayBuffer;
+    // Only a JSON body is labelled JSON: Storage refuses the label on an empty body (a delete).
+    const isJson = !isBytes && init.body !== undefined;
     const headers: Record<string, string> = {
       apikey: publishableKey,
-      ...(isBytes ? {} : { 'Content-Type': 'application/json' }),
+      ...(isJson ? { 'Content-Type': 'application/json' } : {}),
       ...init.headers,
     };
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -153,6 +160,26 @@ export function createSupabaseRemote({
         const refused = e instanceof HttpError && e.status < 500 && !TEMPORARY_STATUSES.has(e.status);
         throw new PhotoUploadError(refused ? 'rejected' : 'network', String(e instanceof Error ? e.message : e));
       }
+    },
+
+    /** Deletes a photo file. One that's already gone counts as deleted. */
+    async remove(path: string) {
+      try {
+        await rest(`/storage/v1/object/${PHOTO_BUCKET}/${path}`, { method: 'DELETE' });
+      } catch (e) {
+        // Storage answers a missing file with 400 (or 404) and "not_found" / "Object not found".
+        const gone = e instanceof HttpError && (e.status === 404 || (e.status === 400 && /not.?found/i.test(e.message)));
+        if (!gone) throw e;
+      }
+    },
+
+    /** Where to load a private photo from, with the sign-in the bucket needs. */
+    async photoSource(path: string) {
+      const session = await activeSession();
+      return {
+        uri: `${url}/storage/v1/object/authenticated/${PHOTO_BUCKET}/${path}`,
+        headers: { Authorization: `Bearer ${session.accessToken}`, apikey: publishableKey },
+      };
     },
 
     async reportProblem(problem: ProblemReport) {
