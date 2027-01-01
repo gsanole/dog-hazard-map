@@ -5,8 +5,10 @@ import { render } from '@testing-library/react-native';
 import { AppServicesProvider, type AppServices } from '../services/AppServices';
 import {
   InMemoryBehaviorLogRepository,
+  InMemoryPhotoQueue,
   InMemoryPinRepository,
   TEST_NOW,
+  fakeCamera,
   fakeHaptics,
   fakeLocationService,
   sequentialIds,
@@ -21,6 +23,8 @@ export function testServices(overrides: Partial<AppServices> = {}): AppServices 
     haptics: fakeHaptics(),
     now: () => TEST_NOW,
     newId: sequentialIds(),
+    camera: fakeCamera(),
+    photoQueue: new InMemoryPhotoQueue(),
     sync: null,
     ...overrides,
   };

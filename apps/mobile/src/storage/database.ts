@@ -45,6 +45,23 @@ const MIGRATIONS: string[] = [
     cursor INTEGER NOT NULL
   );
   `,
+  // 3: photos. photo_path = where the pin's photo is in storage once uploaded.
+  // photo_uploads = photos taken on the phone that are still waiting to go up.
+  `
+  ALTER TABLE pins ADD COLUMN photo_path TEXT;
+  CREATE TABLE IF NOT EXISTS photo_uploads (
+    pin_id TEXT PRIMARY KEY NOT NULL,
+    local_uri TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_try_at INTEGER NOT NULL DEFAULT 0
+  );
+  `,
+  // 4: photo uploads the server keeps refusing get marked stuck instead of retrying fast forever.
+  `
+  ALTER TABLE photo_uploads ADD COLUMN rejections INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE photo_uploads ADD COLUMN stuck INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE photo_uploads ADD COLUMN last_error TEXT;
+  `,
 ];
 
 let opening: Promise<SQLite.SQLiteDatabase> | null = null;

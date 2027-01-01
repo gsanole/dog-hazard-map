@@ -9,10 +9,12 @@ import type { JustSaved } from './usePins';
 export function SavedCard({
   saved,
   onUndo,
+  onAddPhoto,
   bottomInset,
 }: {
   saved: JustSaved;
   onUndo: () => void;
+  onAddPhoto: (source: 'camera' | 'library') => void;
   bottomInset: number;
 }) {
   const { now } = useServices();
@@ -42,7 +44,9 @@ export function SavedCard({
   ]
     .filter(Boolean)
     .join(' · ');
-  const seconds = Math.max(1, Math.ceil(remaining / 1000));
+  // While the camera is open the countdown waits, so Undo is still there after.
+  const shownRemaining = saved.takingPhoto ? QUICK_UNDO_MS : remaining;
+  const seconds = Math.max(1, Math.ceil(shownRemaining / 1000));
 
   return (
     <View style={[styles.card, { bottom: bottomInset + 24 }]} accessibilityLiveRegion="polite">
@@ -55,8 +59,35 @@ export function SavedCard({
         style={styles.undo}
       >
         <Text style={styles.undoText}>Undo · {seconds} s</Text>
-        <View style={[styles.bar, { width: `${(remaining / QUICK_UNDO_MS) * 100}%` }]} />
+        <View style={[styles.bar, { width: `${(shownRemaining / QUICK_UNDO_MS) * 100}%` }]} />
       </Pressable>
+      {isPin && saved.photoAdded && <Text style={styles.photoAdded}>Photo added</Text>}
+      {isPin && !saved.photoAdded && (
+        <View style={styles.photoRow}>
+          <Pressable
+            onPress={() => {
+              onAddPhoto('camera');
+            }}
+            disabled={saved.takingPhoto}
+            accessibilityRole="button"
+            accessibilityLabel="Take photo"
+            style={styles.photoButton}
+          >
+            <Text style={styles.photoText}>Take photo</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => {
+              onAddPhoto('library');
+            }}
+            disabled={saved.takingPhoto}
+            accessibilityRole="button"
+            accessibilityLabel="Choose photo"
+            style={styles.photoButton}
+          >
+            <Text style={styles.photoText}>Choose photo</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -87,5 +118,17 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   undoText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  photoRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  photoButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: INK,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  photoText: { color: INK, fontSize: 16, fontWeight: '600' },
+  photoAdded: { marginTop: 10, textAlign: 'center', fontSize: 15, fontWeight: '600', color: '#15803D' },
   bar: { position: 'absolute', left: 0, bottom: 0, height: 5, backgroundColor: '#A78BFA' },
 });

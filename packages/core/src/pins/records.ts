@@ -48,6 +48,7 @@ export function recordFromPick({
           ghostStrength: null,
           lastGhostPassAt: null,
           aggressionLevel: pick.optionId === 'aggressive-animal' ? FIRST_AGGRESSION_LEVEL : null,
+          photoPath: null,
           deleted: false,
         },
       };

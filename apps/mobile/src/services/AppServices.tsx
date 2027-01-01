@@ -3,8 +3,14 @@ import type {
   BehaviorLogRepository,
   Haptics,
   LocationService,
+  PhotoQueue,
   PinRepository,
 } from '@dog-hazard-map/core';
+
+/** Takes or picks a photo and returns the shrunk file, or null if the person backed out. */
+export interface PhotoCamera {
+  take(source: 'camera' | 'library'): Promise<string | null>;
+}
 
 /** Everything the screens need from the outside world. */
 export interface AppServices {
@@ -16,8 +22,17 @@ export interface AppServices {
   now: () => number;
   /** A new unique ID for a pin or log, made on the phone. */
   newId: () => string;
+  camera: PhotoCamera;
+  /** Photos waiting to upload. */
+  photoQueue: PhotoQueue;
   /** Runs one full sync with the server, or null when no server is set up. */
-  sync: { run(): Promise<void> } | null;
+  /**
+   * One full sync. `retryStuck` also retries stuck photos now. It may ask to be
+   * run again at `wakeAt` (a waiting photo's retry time) and says how many photos are stuck.
+   */
+  sync: {
+    run(options?: { retryStuck?: boolean }): Promise<{ wakeAt: number | null; stuckPhotos?: number } | void>;
+  } | null;
 }
 
 const AppServicesContext = createContext<AppServices | null>(null);

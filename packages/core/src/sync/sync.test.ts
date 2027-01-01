@@ -27,6 +27,7 @@ const pin = (id: string, updatedAt: number, overrides: Partial<Pin> = {}): Pin =
   ghostStrength: null,
   lastGhostPassAt: null,
   aggressionLevel: null,
+  photoPath: null,
   deleted: false,
   ...overrides,
 });
