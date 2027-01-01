@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { QUICK_UNDO_MS, RADIAL_CATEGORIES, quickUndoRemaining } from '@dog-hazard-map/core';
+import { QUICK_UNDO_MS, RADIAL_CATEGORIES, expiryLabel, quickUndoRemaining } from '@dog-hazard-map/core';
 import { useServices } from '../services/AppServices';
 import { INK, MUTED_INK } from '../theme/colors';
 import type { JustSaved } from './usePins';
@@ -33,8 +33,10 @@ export function SavedCard({
   const option = category?.options.find((o) => o.id === optionId);
 
   const title = `${isPin ? 'Saved' : 'Logged'}: ${option?.label ?? optionId}`;
+  const lasts = isPin ? expiryLabel(record.pin.categoryId, record.pin.optionId) : null;
   const details = [
     category?.label,
+    lasts ? `expires in ${lasts}` : null,
     isPin ? null : 'private to you',
     approximate ? 'approximate spot' : null,
   ]

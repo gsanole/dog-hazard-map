@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   QUICK_UNDO_MS,
+  advancePins,
   choosePinLocation,
   recordFromPick,
   type Coordinates,
@@ -15,8 +16,12 @@ export interface JustSaved {
   savedAt: number;
 }
 
+/** How often live pins are checked for expiry while the app is open. */
+const EXPIRY_CHECK_MS = 60_000;
+
 /**
  * Loads the saved pins, saves new picks, and handles the 5-second quick undo.
+ * Turns expired pins into ghosts on load and once a minute after.
  * Saving happens on the phone only, so it never waits on the network.
  */
 export function usePins() {
@@ -25,15 +30,32 @@ export function usePins() {
   const [justSaved, setJustSaved] = useState<JustSaved | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const pinsRef = useRef<Pin[]>([]);
+  pinsRef.current = pins;
+
   useEffect(() => {
     let cancelled = false;
+
+    const advance = async (list: Pin[]) => {
+      const { changed } = advancePins(list, services.now());
+      if (changed.length === 0) return;
+      const byId = new Map(changed.map((p) => [p.id, p]));
+      if (!cancelled) setPins((current) => current.map((p) => byId.get(p.id) ?? p));
+      for (const pin of changed) await services.pins.save(pin);
+    };
+
     services.pins.listActive().then((loaded) => {
-      if (!cancelled) setPins((current) => mergeById(loaded, current));
+      if (cancelled) return;
+      setPins((current) => mergeById(loaded, current));
+      advance(loaded);
     });
+    const timer = setInterval(() => advance(pinsRef.current), EXPIRY_CHECK_MS);
+
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
-  }, [services.pins]);
+  }, [services]);
 
   useEffect(() => () => clearUndoTimer(undoTimer), []);
 

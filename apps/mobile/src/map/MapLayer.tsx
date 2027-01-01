@@ -10,6 +10,8 @@ export interface MapPin {
   color: string;
   /** Drawn with a dashed outline when the spot may be off. */
   approximate: boolean;
+  /** Drawn faded: something was here. */
+  ghost: boolean;
 }
 
 export interface MapLayerProps {
@@ -68,6 +70,7 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
           testID={`pin-${pin.id}`}
           coordinate={{ latitude: pin.latitude, longitude: pin.longitude }}
           anchor={{ x: 0.5, y: 0.5 }}
+          opacity={pin.ghost ? GHOST_OPACITY : 1}
           tracksViewChanges={false}
         >
           <View
@@ -82,6 +85,9 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
     </MapView>
   );
 });
+
+/** How see-through a ghost is. */
+const GHOST_OPACITY = 0.4;
 
 const styles = StyleSheet.create({
   pin: {

@@ -48,6 +48,7 @@ export default function HomeScreen() {
         longitude: p.longitude,
         color: pinColor(p),
         approximate: p.approximate,
+        ghost: p.state === 'ghost',
       })),
     [pins],
   );

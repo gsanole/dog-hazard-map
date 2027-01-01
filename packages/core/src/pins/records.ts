@@ -1,4 +1,5 @@
 import type { RadialPick } from '../radial/menu';
+import { expiryFor } from './lifecycle';
 import type { BehaviorLog, Pin, PinLocation } from './types';
 
 export type SavedRecord = { kind: 'pin'; pin: Pin } | { kind: 'behavior'; log: BehaviorLog };
@@ -42,7 +43,7 @@ export function recordFromPick({
           ...where,
           createdAt: now,
           updatedAt: now,
-          expiresAt: null,
+          expiresAt: expiryFor(pick.categoryId, pick.optionId, now),
           state: 'live',
           ghostStrength: null,
           lastGhostPassAt: null,
