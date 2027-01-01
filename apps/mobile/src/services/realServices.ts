@@ -7,6 +7,7 @@ import { syncOnce, uploadPendingPhotos, type PhotoQueue } from '@dog-hazard-map/
 import { expoAlerts } from '../alerts/expoAlerts';
 import { expoLocationService } from '../location/expoLocationService';
 import { expoCamera } from '../photos/expoCamera';
+import { kvSettingsStore } from '../settings/kvSettingsStore';
 import { openDatabase } from '../storage/database';
 import {
   sqliteBehaviorLogRepository,
@@ -36,6 +37,7 @@ export function createRealServices(): AppServices {
     now,
     newId: () => Crypto.randomUUID(),
     alerts: expoAlerts,
+    settings: kvSettingsStore,
     screen: {
       keepAwake(on) {
         const done = on ? activateKeepAwakeAsync('walk') : deactivateKeepAwake('walk');

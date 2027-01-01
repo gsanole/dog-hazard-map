@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS, type Settings } from '@dog-hazard-map/core';
 import type {
   BehaviorLog,
   BehaviorLogRepository,
@@ -111,9 +112,24 @@ export class InMemoryPhotoQueue implements PhotoQueue {
   });
 }
 
-/** Records alerts instead of vibrating. */
-export function fakeAlerts() {
-  return { fire: jest.fn((_message: string, _type: 'vibration' | 'sound' | 'both') => {}) };
+/** Records alerts instead of vibrating. `soundAllowed` is the answer to the notification prompt. */
+export function fakeAlerts(soundAllowed = true) {
+  return {
+    fire: jest.fn((_message: string, _type: 'vibration' | 'sound' | 'both') => {}),
+    allowSound: jest.fn(async () => soundAllowed),
+  };
+}
+
+/** Settings kept in memory instead of on the phone. */
+export class InMemorySettingsStore {
+  saved: Settings | null;
+  constructor(initial: Settings | null = null) {
+    this.saved = initial;
+  }
+  load = jest.fn(async () => this.saved ?? DEFAULT_SETTINGS);
+  save = jest.fn(async (s: Settings) => {
+    this.saved = s;
+  });
 }
 
 /** Records keep-awake calls instead of touching the real screen. */

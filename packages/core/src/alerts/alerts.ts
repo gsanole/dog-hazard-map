@@ -4,7 +4,7 @@ import type { Pin } from '../pins/types';
 import { sameLocalDay } from '../pins/sameLocalDay';
 
 /** The alert distance dial's default, in feet (FR-26). */
-export const DEFAULT_ALERT_DISTANCE_FT = 100;
+export const DEFAULT_ALERT_DISTANCE_FT = 100; // same as DEFAULT_SETTINGS.alertDistanceFt
 /** After alerting, a pin re-arms only once you are this many times its radius away (AC-A5). */
 export const REARM_FACTOR = 1.5;
 /** Pins coming into range this close together share one buzz (AC-A6). */

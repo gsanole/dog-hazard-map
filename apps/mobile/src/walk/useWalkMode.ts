@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  DEFAULT_ALERT_DISTANCE_FT,
+  DEFAULT_SETTINGS,
   alertMessage,
   checkPosition,
   initialWalkState,
   noteLog as noteLogIn,
   type Coordinates,
   type Pin,
+  type Settings,
 } from '@dog-hazard-map/core';
 import { useServices } from '../services/AppServices';
 
@@ -22,6 +23,7 @@ export function useWalkMode(
   pins: Pin[],
   position: Coordinates | null,
   onPinsChanged: (changed: Pin[]) => void = () => {},
+  settings: Settings = DEFAULT_SETTINGS,
 ) {
   const { alerts, screen, now } = useServices();
   const [walking, setWalking] = useState(false);
@@ -33,6 +35,8 @@ export function useWalkMode(
   const onPinsChangedRef = useRef(onPinsChanged);
   onPinsChangedRef.current = onPinsChanged;
   const walkingRef = useRef(false);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const check = useCallback(
     (fix: Coordinates) => {
@@ -40,7 +44,7 @@ export function useWalkMode(
         state: state.current,
         pins: pinsRef.current,
         fix,
-        dialFt: DEFAULT_ALERT_DISTANCE_FT,
+        dialFt: settingsRef.current.alertDistanceFt,
         now: now(),
       });
       state.current = result.state;
@@ -54,7 +58,7 @@ export function useWalkMode(
       setBanner(message);
       if (bannerTimer.current) clearTimeout(bannerTimer.current);
       bannerTimer.current = setTimeout(() => setBanner(null), BANNER_MS);
-      if (result.buzz) alerts.fire(message, 'vibration');
+      if (result.buzz) alerts.fire(message, settingsRef.current.alertType);
     },
     [alerts, now],
   );
