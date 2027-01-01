@@ -36,6 +36,15 @@ const MIGRATIONS: string[] = [
     deleted INTEGER NOT NULL DEFAULT 0
   );
   `,
+  // 2: sync bookkeeping. dirty = changed on the phone and not yet confirmed by the server.
+  `
+  ALTER TABLE pins ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE behavior_logs ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1;
+  CREATE TABLE IF NOT EXISTS sync_cursors (
+    table_name TEXT PRIMARY KEY NOT NULL,
+    cursor INTEGER NOT NULL
+  );
+  `,
 ];
 
 let opening: Promise<SQLite.SQLiteDatabase> | null = null;

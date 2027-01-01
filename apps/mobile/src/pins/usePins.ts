@@ -24,8 +24,10 @@ const EXPIRY_CHECK_MS = 60_000;
  * Turns expired pins into ghosts on load and once a minute after.
  * Saving happens on the phone only, so it never waits on the network.
  */
-export function usePins() {
+export function usePins(onChange: () => void = () => {}) {
   const services = useServices();
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
   const [pins, setPins] = useState<Pin[]>([]);
   const [justSaved, setJustSaved] = useState<JustSaved | null>(null);
   const undoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -42,6 +44,7 @@ export function usePins() {
       const byId = new Map(changed.map((p) => [p.id, p]));
       if (!cancelled) setPins((current) => current.map((p) => byId.get(p.id) ?? p));
       for (const pin of changed) await services.pins.save(pin);
+      onChangeRef.current();
     };
 
     services.pins.listActive().then((loaded) => {
@@ -77,6 +80,7 @@ export function usePins() {
         await services.behaviorLogs.save(record.log);
       }
       services.haptics.confirm();
+      onChangeRef.current();
 
       clearUndoTimer(undoTimer);
       setJustSaved({ record, savedAt: now });
@@ -93,13 +97,20 @@ export function usePins() {
     const { record } = justSaved;
     if (record.kind === 'pin') {
       setPins((current) => current.filter((p) => p.id !== record.pin.id));
-      await services.pins.erase(record.pin.id);
+      await services.pins.erase(record.pin.id, services.now());
     } else {
-      await services.behaviorLogs.erase(record.log.id);
+      await services.behaviorLogs.erase(record.log.id, services.now());
     }
+    onChangeRef.current();
   }, [justSaved, services]);
 
-  return { pins, justSaved, save, undo };
+  /** Re-reads pins from storage, e.g. after a sync brought new ones down. */
+  const reload = useCallback(async () => {
+    const loaded = await services.pins.listActive();
+    setPins(loaded);
+  }, [services.pins]);
+
+  return { pins, justSaved, save, undo, reload };
 }
 
 function clearUndoTimer(timer: { current: ReturnType<typeof setTimeout> | null }) {

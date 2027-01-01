@@ -84,7 +84,7 @@ describe('Saving a pin from the radial menu', () => {
 
     fireEvent.press(screen.getByRole('button', { name: /undo/i }));
 
-    await waitFor(() => expect(pins.erase).toHaveBeenCalledWith('id-1'));
+    await waitFor(() => expect(pins.erase).toHaveBeenCalledWith('id-1', TEST_NOW));
     await waitFor(() => expect(screen.queryByTestId('pin-id-1')).toBeNull());
     expect(screen.queryByText('Saved: Glass')).toBeNull();
     expect(pins.pins.size).toBe(0);
@@ -185,7 +185,7 @@ describe('Saving a pin from the radial menu', () => {
 
       fireEvent.press(screen.getByRole('button', { name: /undo/i }));
 
-      await waitFor(() => expect(behaviorLogs.erase).toHaveBeenCalledWith('id-1'));
+      await waitFor(() => expect(behaviorLogs.erase).toHaveBeenCalledWith('id-1', TEST_NOW));
     });
   });
 });

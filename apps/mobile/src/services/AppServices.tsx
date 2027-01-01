@@ -16,6 +16,8 @@ export interface AppServices {
   now: () => number;
   /** A new unique ID for a pin or log, made on the phone. */
   newId: () => string;
+  /** Runs one full sync with the server, or null when no server is set up. */
+  sync: { run(): Promise<void> } | null;
 }
 
 const AppServicesContext = createContext<AppServices | null>(null);
