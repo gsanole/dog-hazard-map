@@ -170,6 +170,49 @@ export function MoveBar({
   );
 }
 
+/** Replaces the Saved card when a save fails. */
+export function SaveFailedCard({
+  label,
+  bottomInset,
+  onDismiss,
+  onRetry,
+}: {
+  label: string;
+  bottomInset: number;
+  onDismiss: () => void;
+  onRetry: () => void;
+}) {
+  return (
+    <View style={[styles.sheet, { paddingBottom: bottomInset + 24 }]} accessibilityRole="alert">
+      <View style={styles.header}>
+        <View style={[styles.badge, styles.errorBadge]}>
+          <Text style={styles.errorMark}>!</Text>
+        </View>
+        <View style={styles.headerText}>
+          <Text style={styles.title}>Couldn&apos;t save that</Text>
+          <Text style={styles.subtitle}>{`${label} · nothing was saved`}</Text>
+        </View>
+      </View>
+      <Text style={styles.note}>Something went wrong on this phone. Your other pins are fine.</Text>
+      <View style={styles.row}>
+        <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Dismiss" style={[styles.button, styles.cancel]}>
+          <Text style={styles.buttonText}>Dismiss</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            onRetry();
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Try again"
+          style={[styles.button, styles.primary]}
+        >
+          <Text style={[styles.buttonText, styles.primaryText]}>Try again</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 /** Shown when there are no pins at all. */
 export function EmptyMapCard({ topInset }: { topInset: number }) {
   return (
@@ -217,6 +260,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
+  errorBadge: { backgroundColor: '#FEE2E2' },
+  errorMark: { color: '#B91C1C', fontWeight: '900', fontSize: 20 },
   headerText: { flex: 1, gap: 2 },
   title: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: INK },
   subtitle: { fontSize: 14, color: MUTED_INK },

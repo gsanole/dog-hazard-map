@@ -3,12 +3,15 @@ import {
   DEFAULT_SETTINGS,
   alertMessage,
   checkPosition,
+  gpsPaused as isGpsPaused,
+  isUsableFix,
   initialWalkState,
   noteLog as noteLogIn,
   type Coordinates,
   type Pin,
   type Settings,
 } from '@dog-hazard-map/core';
+import { useNow } from '../hooks/useNow';
 import { useServices } from '../services/AppServices';
 
 /** How long the heads-up banner stays after the last alert. */
@@ -37,6 +40,13 @@ export function useWalkMode(
   const walkingRef = useRef(false);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  // For "Waiting for GPS · alerts paused".
+  const walkingSince = useRef(0);
+  const lastUsableAt = useRef<number | null>(null);
+  const [latest, setLatest] = useState<Coordinates | null>(null);
+  const clock = useNow(walking);
+  const paused = walking && isGpsPaused({ latest, lastUsableAt: lastUsableAt.current, walkingSince: walkingSince.current, now: clock });
+  const wasPaused = useRef(false);
 
   const check = useCallback(
     (fix: Coordinates) => {
@@ -65,8 +75,17 @@ export function useWalkMode(
 
   // Each new reading while walking. Starting a walk checks the current spot straight away.
   useEffect(() => {
-    if (walking && position) check(position);
-  }, [walking, position, check]);
+    if (!walking || !position) return;
+    setLatest(position);
+    if (isUsableFix(position)) lastUsableAt.current = now();
+    check(position);
+  }, [walking, position, check, now]);
+
+  // One buzz when alerts pause, so you notice even with the phone in a pocket.
+  useEffect(() => {
+    if (paused && !wasPaused.current) alerts.fire('Alerts paused: waiting for GPS', settingsRef.current.alertType);
+    wasPaused.current = paused;
+  }, [paused, alerts]);
 
   // The screen stays on while walking; a locked phone would pause the alerts.
   useEffect(() => {
@@ -84,9 +103,13 @@ export function useWalkMode(
 
   const start = useCallback(() => {
     state.current = initialWalkState;
+    walkingSince.current = now();
+    lastUsableAt.current = null;
+    setLatest(null);
+    wasPaused.current = false;
     walkingRef.current = true;
     setWalking(true);
-  }, []);
+  }, [now]);
 
   const stop = useCallback(() => {
     walkingRef.current = false;
@@ -99,5 +122,5 @@ export function useWalkMode(
     if (walkingRef.current) state.current = noteLogIn(state.current, where);
   }, []);
 
-  return { walking, banner, start, stop, noteLog };
+  return { walking, banner, gpsPaused: paused, start, stop, noteLog };
 }

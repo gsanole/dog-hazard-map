@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { behaviorLabel, pinFacts, regionAround, type Point, type RadialPick, type Region } from '@dog-hazard-map/core';
+import { behaviorLabel, pinFacts, regionAround, showFindingLocation, type Coordinates, type Point, type RadialPick, type Region, RADIAL_CATEGORIES } from '@dog-hazard-map/core';
 import { useUserLocation } from '../location/useUserLocation';
 import { FirstLaunch } from '../onboarding/FirstLaunch';
 import { useOnboarding } from '../onboarding/useOnboarding';
 import { MapLayer, type MapLayerHandle } from '../map/MapLayer';
 import { LogHereButton, LogSheet } from '../log/LogSheet';
-import { EmptyMapCard, MoveBar, PinSheet } from '../pins/PinSheet';
+import { EmptyMapCard, MoveBar, PinSheet, SaveFailedCard } from '../pins/PinSheet';
 import { SavedCard } from '../pins/SavedCard';
 import { usePins } from '../pins/usePins';
 import { RadialMenuOverlay } from '../radial/RadialMenuOverlay';
@@ -19,7 +19,8 @@ import { SettingsButton, SettingsPanel } from '../settings/SettingsPanel';
 import { useSettings } from '../settings/useSettings';
 import { useServices } from '../services/AppServices';
 import { useSync } from '../sync/useSync';
-import { HeadsUpBanner, WalkButton } from '../walk/WalkControls';
+import { HeadsUpBanner, SignalBanner, WalkButton } from '../walk/WalkControls';
+import { useNow } from '../hooks/useNow';
 import { useWalkMode } from '../walk/useWalkMode';
 import { INK, MUTED_INK, pinColor } from '../theme/colors';
 
@@ -40,6 +41,13 @@ export default function HomeScreen() {
   const [logOpen, setLogOpen] = useState(false);
   const [logSpot, setLogSpot] = useState<{ latitude: number; longitude: number } | null>(null);
   const [pickingSpot, setPickingSpot] = useState(false);
+  // A save that failed, kept so Try again can repeat it exactly.
+  const [failedSave, setFailedSave] = useState<{
+    pick: RadialPick;
+    latest: Coordinates | null;
+    press: { latitude: number; longitude: number } | null;
+    chosen: { latitude: number; longitude: number } | null;
+  } | null>(null);
   // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
   const requestSync = useRef<() => void>(() => {});
   // Bumped on every local change and sync, so the dog log re-reads.
@@ -69,10 +77,25 @@ export default function HomeScreen() {
   const latest = useRef(position);
   latest.current = position;
 
+  /** Saves, or shows "Couldn't save that" with Try again. */
+  const trySave = async (
+    pick: RadialPick,
+    fix: Coordinates | null,
+    press: { latitude: number; longitude: number } | null,
+    chosen: { latitude: number; longitude: number } | null = null,
+  ) => {
+    setFailedSave(null);
+    try {
+      const record = await save(pick, fix, press, chosen);
+      if (record) walk.noteLog(record.kind === 'pin' ? record.pin : record.log);
+    } catch {
+      setFailedSave({ pick, latest: fix, press, chosen });
+    }
+  };
+
   const onPick = async (pick: RadialPick, pressedAt: Point) => {
     const press = await map.current?.coordinateAt(pressedAt) ?? null;
-    const record = await save(pick, latest.current, press);
-    if (record) walk.noteLog(record.kind === 'pin' ? record.pin : record.log);
+    await trySave(pick, latest.current, press);
   };
   const prefs = useSettings();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -101,8 +124,7 @@ export default function HomeScreen() {
   const logPick = async (pick: RadialPick) => {
     const chosen = logSpot;
     closeLog();
-    const record = await save(pick, latest.current, null, chosen);
-    if (record) walk.noteLog(record.kind === 'pin' ? record.pin : record.log);
+    await trySave(pick, latest.current, null, chosen);
   };
 
   /** Move mode's "Put it here": the pin goes to whatever is in the middle of the map. */
@@ -112,6 +134,14 @@ export default function HomeScreen() {
     if (spot) await move(selectedPin, spot);
     setMoving(false);
   };
+
+  // "Finding your location…": allowed, but no live fix after 15 seconds.
+  const [allowedAt, setAllowedAt] = useState<number | null>(null);
+  useEffect(() => {
+    setAllowedAt(permission === 'granted' ? services.now() : null);
+  }, [permission, services]);
+  const searchClock = useNow(permission === 'granted' && !isFresh);
+  const finding = showFindingLocation({ allowedAt, hasLiveFix: isFresh, now: searchClock });
 
   const mapPins = useMemo(
     () =>
@@ -197,6 +227,22 @@ export default function HomeScreen() {
       )}
 
       {walk.banner && <HeadsUpBanner message={walk.banner} topInset={insets.top} />}
+      {walk.gpsPaused && !walk.banner && (
+        <SignalBanner
+          tone="warning"
+          title="Waiting for GPS · alerts paused"
+          body="Your signal is too weak to warn you about pins. Alerts come back on their own."
+          topInset={insets.top}
+        />
+      )}
+      {finding && !walk.gpsPaused && (
+        <SignalBanner
+          tone="info"
+          title="Finding your location…"
+          body="Pins go where you press until GPS finds you. Indoors this can take a while."
+          topInset={insets.top}
+        />
+      )}
 
       {dogLog.shown && (
         <DogLogFilters filter={dogLog.filter} onRange={dogLog.setRange} onType={dogLog.toggleType} topInset={insets.top} />
@@ -290,9 +336,23 @@ export default function HomeScreen() {
         />
       )}
 
+      {failedSave && (
+        <SaveFailedCard
+          label={optionLabel(failedSave.pick)}
+          bottomInset={insets.bottom}
+          onDismiss={() => setFailedSave(null)}
+          onRetry={() => trySave(failedSave.pick, failedSave.latest, failedSave.press, failedSave.chosen)}
+        />
+      )}
+
       {firstLaunch.showFlow && <FirstLaunch onFinish={firstLaunch.finish} />}
     </View>
   );
+}
+
+function optionLabel(pick: RadialPick): string {
+  const category = RADIAL_CATEGORIES.find((c) => c.id === pick.categoryId);
+  return category?.options.find((o) => o.id === pick.optionId)?.label ?? pick.optionId;
 }
 
 const styles = StyleSheet.create({
