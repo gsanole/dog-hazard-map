@@ -23,11 +23,15 @@ import { HeadsUpBanner, SignalBanner, WalkButton } from '../walk/WalkControls';
 import { useNow } from '../hooks/useNow';
 import { useWalkMode } from '../walk/useWalkMode';
 import { INK, MUTED_INK, pinColor } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 /** How much ground the map shows around you, in meters. */
 const VIEW_SPAN_METERS = 300;
 
 export default function HomeScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const t = useTheme();
   const firstLaunch = useOnboarding();
   const { permission, position, isFresh } = useUserLocation(firstLaunch.locationAllowed);
   const insets = useSafeAreaInsets();
@@ -149,11 +153,11 @@ export default function HomeScreen() {
         id: p.id,
         latitude: p.latitude,
         longitude: p.longitude,
-        color: pinColor(p),
+        color: pinColor(p, t),
         approximate: p.approximate,
         ghost: p.state === 'ghost',
       })),
-    [pins],
+    [pins, t],
   );
 
   const mapLogs = useMemo(
@@ -355,7 +359,8 @@ function optionLabel(pick: RadialPick): string {
   return category?.options.find((o) => o.id === pick.optionId)?.label ?? pick.optionId;
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   screen: { flex: 1 },
   card: {
     position: 'absolute',
@@ -363,7 +368,7 @@ const styles = StyleSheet.create({
     right: 16,
     padding: 14,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     shadowColor: '#000',
     shadowOpacity: 0.15,
     shadowRadius: 12,
@@ -377,20 +382,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 16,
-    backgroundColor: '#FEF3C7',
+    backgroundColor: t.chipBg,
   },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#78350F' },
+  chipText: { fontSize: 13, fontWeight: '600', color: t.chipText },
   chipRow: { flexDirection: 'row', gap: 10 },
   chipAction: { textDecorationLine: 'underline' },
-  cardTitle: { fontSize: 16, fontWeight: '700', color: INK },
-  cardBody: { fontSize: 14, lineHeight: 20, color: MUTED_INK },
+  cardTitle: { fontSize: 16, fontWeight: '700', color: t.ink },
+  cardBody: { fontSize: 14, lineHeight: 20, color: t.muted },
   cardButton: {
     marginTop: 8,
     height: 44,
     borderRadius: 12,
-    backgroundColor: INK,
+    backgroundColor: t.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  cardButtonText: { color: t.onPrimary, fontSize: 15, fontWeight: '700' },
 });

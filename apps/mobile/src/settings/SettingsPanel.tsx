@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ALERT_DISTANCE_MAX_FT, ALERT_DISTANCE_MIN_FT, ALERT_TYPES, type AlertType, type Settings } from '@dog-hazard-map/core';
 import { INK, MUTED_INK } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 /** The gear-style button that opens settings. */
 export function SettingsButton({ onPress, topInset }: { onPress: () => void; topInset: number }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -37,6 +40,7 @@ export function SettingsPanel({
   /** Deletes everything on the server and the phone. Throws if it couldn't. */
   onDeleteAll: () => Promise<void>;
 }) {
+  const styles = useThemedStyles(makeStyles);
   const ft = settings.alertDistanceFt;
   const [deleteStep, setDeleteStep] = useState<'idle' | 'confirm' | 'working' | 'done' | 'failed'>('idle');
   const close = () => {
@@ -139,7 +143,7 @@ export function SettingsPanel({
                     accessibilityLabel="Delete everything"
                     style={[styles.type, styles.deleteConfirm]}
                   >
-                    <Text style={[styles.typeText, styles.typeTextOn]}>Delete everything</Text>
+                    <Text style={[styles.typeText, styles.deleteConfirmText]}>Delete everything</Text>
                   </Pressable>
                 </View>
               </>
@@ -162,7 +166,8 @@ export function SettingsPanel({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   open: {
     // Top left: Expo Go's own developer button sits at the top right while testing.
     position: 'absolute',
@@ -170,7 +175,7 @@ const styles = StyleSheet.create({
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -179,29 +184,30 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  openText: { fontSize: 24, color: INK },
+  openText: { fontSize: 24, color: t.ink },
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15,23,42,0.35)' },
-  sheet: { backgroundColor: '#FFFFFF', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, gap: 12 },
-  title: { fontSize: 24, fontWeight: '800', color: INK },
-  label: { fontSize: 15, fontWeight: '700', color: MUTED_INK, marginTop: 8 },
+  sheet: { backgroundColor: t.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: 40, gap: 12 },
+  title: { fontSize: 24, fontWeight: '800', color: t.ink },
+  label: { fontSize: 15, fontWeight: '700', color: t.muted, marginTop: 8 },
   dial: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  step: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: INK, alignItems: 'center', justifyContent: 'center' },
+  step: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: t.ink, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.3 },
-  stepText: { fontSize: 28, fontWeight: '600', color: INK },
-  value: { fontSize: 28, fontWeight: '800', color: INK },
-  help: { fontSize: 14, color: MUTED_INK },
+  stepText: { fontSize: 28, fontWeight: '600', color: t.ink },
+  value: { fontSize: 28, fontWeight: '800', color: t.ink },
+  help: { fontSize: 14, color: t.muted },
   types: { flexDirection: 'row', gap: 10 },
-  type: { flex: 1, height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: '#CBD5E1', alignItems: 'center', justifyContent: 'center' },
-  typeOn: { backgroundColor: INK, borderColor: INK },
-  typeText: { fontSize: 16, fontWeight: '600', color: INK },
-  typeTextOn: { color: '#FFFFFF' },
-  warning: { fontSize: 14, color: '#B45309' },
-  dangerZone: { marginTop: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 10 },
-  deleteButton: { height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: '#FCA5A5', alignItems: 'center', justifyContent: 'center' },
-  deleteText: { fontSize: 16, fontWeight: '600', color: '#B91C1C' },
-  confirmText: { fontSize: 15, lineHeight: 22, color: INK },
+  type: { flex: 1, height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: t.line, alignItems: 'center', justifyContent: 'center' },
+  typeOn: { backgroundColor: t.primary, borderColor: t.ink },
+  typeText: { fontSize: 16, fontWeight: '600', color: t.ink },
+  typeTextOn: { color: t.onPrimary },
+  warning: { fontSize: 14, color: t.warningText },
+  dangerZone: { marginTop: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: t.line, gap: 10 },
+  deleteButton: { height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: t.dangerLine, alignItems: 'center', justifyContent: 'center' },
+  deleteText: { fontSize: 16, fontWeight: '600', color: t.danger },
+  confirmText: { fontSize: 15, lineHeight: 22, color: t.ink },
   deleteConfirm: { backgroundColor: '#B91C1C', borderColor: '#B91C1C' },
-  doneNote: { fontSize: 15, fontWeight: '600', color: '#15803D' },
-  done: { marginTop: 12, height: 52, borderRadius: 16, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' },
-  doneText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  deleteConfirmText: { color: '#FFFFFF' },
+  doneNote: { fontSize: 15, fontWeight: '600', color: t.success },
+  done: { marginTop: 12, height: 52, borderRadius: 16, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
+  doneText: { color: t.onPrimary, fontSize: 17, fontWeight: '700' },
 });

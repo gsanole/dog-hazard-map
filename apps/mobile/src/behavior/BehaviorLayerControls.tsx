@@ -1,9 +1,12 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { BEHAVIOR_TYPES, LOG_RANGES, type LogFilter, type LogRange } from '@dog-hazard-map/core';
 import { INK } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 /** The round button that shows or hides the dog log. */
 export function DogLogButton({ shown, onPress, bottomInset }: { shown: boolean; onPress: () => void; bottomInset: number }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -28,6 +31,7 @@ export function DogLogFilters({
   onType: (type: string) => void;
   topInset: number;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.bar, { top: topInset + 64 }]}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
@@ -63,6 +67,7 @@ function Chip({
   on: boolean;
   onPress: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -76,18 +81,18 @@ function Chip({
   );
 }
 
-const GREEN = '#16A34A';
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   layerButton: {
     position: 'absolute',
     right: 16,
     height: 52,
     paddingHorizontal: 18,
     borderRadius: 26,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 2,
-    borderColor: GREEN,
+    borderColor: t.category.behavior,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -96,8 +101,8 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  layerButtonOn: { backgroundColor: GREEN },
-  layerText: { color: GREEN, fontSize: 16, fontWeight: '700' },
+  layerButtonOn: { backgroundColor: t.category.behavior },
+  layerText: { color: t.category.behavior, fontSize: 16, fontWeight: '700' },
   layerTextOn: { color: '#FFFFFF' },
   bar: { position: 'absolute', left: 0, right: 0, gap: 8 },
   row: { paddingHorizontal: 16, gap: 8 },
@@ -106,12 +111,12 @@ const styles = StyleSheet.create({
     height: 36,
     paddingHorizontal: 12,
     borderRadius: 18,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: t.line,
     justifyContent: 'center',
   },
-  chipOn: { backgroundColor: INK, borderColor: INK },
-  chipText: { fontSize: 14, fontWeight: '600', color: INK },
-  chipTextOn: { color: '#FFFFFF' },
+  chipOn: { backgroundColor: t.primary, borderColor: t.ink },
+  chipText: { fontSize: 14, fontWeight: '600', color: t.ink },
+  chipTextOn: { color: t.onPrimary },
 });

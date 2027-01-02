@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Ellipse, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { nextOnboardingStep, type OnboardingStep } from '@dog-hazard-map/core';
 import { INK, MUTED_INK } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 /**
  * The first-launch flow: welcome, three lessons on hold → slide → pick, then
@@ -11,6 +13,7 @@ import { INK, MUTED_INK } from '../theme/colors';
  * on the design canvas.
  */
 export function FirstLaunch({ onFinish }: { onFinish: (locationLater: boolean) => void }) {
+  const styles = useThemedStyles(makeStyles);
   const [step, setStep] = useState<OnboardingStep>('welcome');
   const insets = useSafeAreaInsets();
   const go = (action: 'next' | 'skip') => {
@@ -63,6 +66,7 @@ export function FirstLaunch({ onFinish }: { onFinish: (locationLater: boolean) =
 }
 
 function Welcome({ onStart, insets }: { onStart: () => void; insets: { top: number; bottom: number } }) {
+  const styles = useThemedStyles(makeStyles);
   const kinds: [string, string][] = [
     ['#7C3AED', 'Hazards like glass and chemicals'],
     ['#DC2626', 'Aggressive animals, with a warning level'],
@@ -109,6 +113,7 @@ function Lesson({
   picture: React.ReactNode;
   hint: string;
 }) {
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   return (
     <View style={StyleSheet.absoluteFill}>
@@ -145,6 +150,7 @@ function Lesson({
 }
 
 function LocationAsk({ onContinue, onLater }: { onContinue: () => void; onLater: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const reasons = [
     "Pins go exactly where you're standing.",
@@ -189,6 +195,7 @@ function LocationAsk({ onContinue, onLater }: { onContinue: () => void; onLater:
 }
 
 function PrimaryButton({ label, onPress }: { label: string; onPress: () => void }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={styles.primary}>
       <Text style={styles.primaryText}>{label}</Text>
@@ -211,6 +218,7 @@ function AppIcon() {
 }
 
 function HoldPicture() {
+  const t = useTheme();
   return (
     <Svg width={168} height={168} viewBox="0 0 168 168">
       <Circle cx={84} cy={84} r={82} fill="none" stroke="rgba(255,255,255,0.6)" strokeWidth={2} strokeDasharray="6 6" />
@@ -220,7 +228,7 @@ function HoldPicture() {
         cy={84}
         r={50}
         fill="none"
-        stroke={INK}
+        stroke={t.ink}
         strokeWidth={8}
         strokeLinecap="round"
         strokeDasharray="314"
@@ -229,7 +237,7 @@ function HoldPicture() {
         origin="84, 84"
       />
       <Circle cx={84} cy={84} r={20} fill="rgba(15,23,42,0.18)" />
-      <Circle cx={84} cy={84} r={9} fill={INK} />
+      <Circle cx={84} cy={84} r={9} fill={t.ink} />
     </Svg>
   );
 }
@@ -242,6 +250,7 @@ const WEDGES = {
 };
 
 function DragPicture() {
+  const t = useTheme();
   return (
     <Svg width={336} height={336} viewBox="-168 -168 336 336">
       <G stroke="#FFFFFF" strokeWidth={4}>
@@ -258,13 +267,14 @@ function DragPicture() {
         <SvgText x={-112} y={5} fill="#FFFFFF">Hazard</SvgText>
       </G>
       <Circle cx={0} cy={0} r={46} fill="#FFFFFF" />
-      <Line x1={-14} y1={0} x2={-128} y2={0} stroke={INK} strokeWidth={3} strokeDasharray="6 6" strokeLinecap="round" />
-      <Circle cx={-128} cy={0} r={14} fill="rgba(15,23,42,0.2)" stroke={INK} strokeWidth={3} />
+      <Line x1={-14} y1={0} x2={-128} y2={0} stroke={t.ink} strokeWidth={3} strokeDasharray="6 6" strokeLinecap="round" />
+      <Circle cx={-128} cy={0} r={14} fill="rgba(15,23,42,0.2)" stroke={t.ink} strokeWidth={3} />
     </Svg>
   );
 }
 
 function PickPicture() {
+  const t = useTheme();
   return (
     <Svg width={336} height={336} viewBox="-168 -168 336 336">
       <G stroke="#FFFFFF" strokeWidth={4}>
@@ -285,27 +295,28 @@ function PickPicture() {
       <SvgText x={0} y={5} fontSize={13} fontWeight="700" textAnchor="middle" fill="#7C3AED">
         Hazard
       </SvgText>
-      <Line x1={0} y1={-20} x2={0} y2={-118} stroke={INK} strokeWidth={3} strokeDasharray="6 6" strokeLinecap="round" />
-      <Circle cx={0} cy={-130} r={14} fill="rgba(15,23,42,0.2)" stroke={INK} strokeWidth={3} />
+      <Line x1={0} y1={-20} x2={0} y2={-118} stroke={t.ink} strokeWidth={3} strokeDasharray="6 6" strokeLinecap="round" />
+      <Circle cx={0} cy={-130} r={14} fill="rgba(15,23,42,0.2)" stroke={t.ink} strokeWidth={3} />
     </Svg>
   );
 }
 
-const styles = StyleSheet.create({
-  welcomeBg: { backgroundColor: '#F6F5F0' },
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
+  welcomeBg: { backgroundColor: t.background },
   dim: { backgroundColor: 'rgba(15,23,42,0.28)' },
   welcome: { flex: 1, paddingHorizontal: 24, justifyContent: 'space-between' },
   welcomeTop: { alignItems: 'center', gap: 20 },
-  welcomeTitle: { fontSize: 34, lineHeight: 40, fontWeight: '800', color: INK, textAlign: 'center' },
-  welcomeLine: { fontSize: 18, lineHeight: 27, color: '#334155', textAlign: 'center' },
+  welcomeTitle: { fontSize: 34, lineHeight: 40, fontWeight: '800', color: t.ink, textAlign: 'center' },
+  welcomeLine: { fontSize: 18, lineHeight: 27, color: t.body, textAlign: 'center' },
   kinds: { gap: 14 },
   kind: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   kindDot: { width: 12, height: 12, borderRadius: 6 },
-  kindText: { fontSize: 15, color: '#334155', flexShrink: 1 },
+  kindText: { fontSize: 15, color: t.body, flexShrink: 1 },
   hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   hintText: {
-    backgroundColor: '#FFFFFF',
-    color: INK,
+    backgroundColor: t.surface,
+    color: t.ink,
     fontSize: 13,
     fontWeight: '600',
     paddingHorizontal: 12,
@@ -319,7 +330,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 24,
@@ -328,11 +339,11 @@ const styles = StyleSheet.create({
   },
   stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dots: { flexDirection: 'row', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#CBD5E1' },
-  dotOn: { width: 22, backgroundColor: INK },
-  stepText: { fontSize: 13, fontWeight: '600', color: MUTED_INK },
-  sheetTitle: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: INK },
-  sheetBody: { fontSize: 16, lineHeight: 24, color: '#334155' },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.line },
+  dotOn: { width: 22, backgroundColor: t.primary },
+  stepText: { fontSize: 13, fontWeight: '600', color: t.muted },
+  sheetTitle: { fontSize: 26, lineHeight: 32, fontWeight: '800', color: t.ink },
+  sheetBody: { fontSize: 16, lineHeight: 24, color: t.body },
   buttons: { flexDirection: 'row', gap: 12, marginTop: 6 },
   flex: { flex: 1 },
   skip: {
@@ -340,16 +351,16 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: t.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skipText: { fontSize: 16, fontWeight: '600', color: '#334155' },
-  primary: { height: 56, borderRadius: 16, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  skipText: { fontSize: 16, fontWeight: '600', color: t.body },
+  primary: { height: 56, borderRadius: 16, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' },
+  primaryText: { color: t.onPrimary, fontSize: 17, fontWeight: '700' },
   reasons: { gap: 12 },
   reason: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  reasonText: { fontSize: 15, lineHeight: 22, color: INK, flex: 1 },
+  reasonText: { fontSize: 15, lineHeight: 22, color: t.ink, flex: 1 },
   later: { height: 48, alignItems: 'center', justifyContent: 'center' },
-  laterText: { fontSize: 16, fontWeight: '600', color: '#334155' },
+  laterText: { fontSize: 16, fontWeight: '600', color: t.body },
 });

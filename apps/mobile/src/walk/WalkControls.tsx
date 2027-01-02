@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { INK, MUTED_INK } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 /** The Start/Stop walk button, plus the note that alerts need the app open for now. */
 export function WalkButton({
@@ -13,6 +15,7 @@ export function WalkButton({
   onStop: () => void;
   bottomInset: number;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.wrap, { bottom: bottomInset + 24 }]} pointerEvents="box-none">
       {walking && <Text style={styles.note}>Walking · keep the app open for alerts</Text>}
@@ -30,6 +33,7 @@ export function WalkButton({
 
 /** The heads-up at the top of the map. */
 export function HeadsUpBanner({ message, topInset }: { message: string; topInset: number }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.banner, { top: topInset + 12 }]} accessibilityRole="alert" accessibilityLiveRegion="assertive">
       <Text style={styles.bannerText}>{message}</Text>
@@ -37,13 +41,14 @@ export function HeadsUpBanner({ message, topInset }: { message: string; topInset
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   wrap: { position: 'absolute', left: 16, alignItems: 'flex-start', gap: 8 },
   button: {
     height: 52,
     paddingHorizontal: 22,
     borderRadius: 26,
-    backgroundColor: INK,
+    backgroundColor: t.primary,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000',
@@ -52,13 +57,13 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
     elevation: 4,
   },
-  stop: { backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: INK },
-  text: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
-  stopText: { color: INK },
+  stop: { backgroundColor: t.surface, borderWidth: 2, borderColor: t.ink },
+  text: { color: t.onPrimary, fontSize: 17, fontWeight: '700' },
+  stopText: { color: t.ink },
   note: {
     fontSize: 13,
-    color: MUTED_INK,
-    backgroundColor: '#FFFFFF',
+    color: t.muted,
+    backgroundColor: t.surface,
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 10,
@@ -92,6 +97,7 @@ export function SignalBanner({
   tone: 'warning' | 'info';
   topInset: number;
 }) {
+  const signal = useThemedStyles(makeSignal);
   const warning = tone === 'warning';
   return (
     <View
@@ -105,7 +111,8 @@ export function SignalBanner({
   );
 }
 
-const signal = StyleSheet.create({
+const makeSignal = (t: Palette) =>
+  StyleSheet.create({
   banner: {
     position: 'absolute',
     left: 16,
@@ -120,8 +127,8 @@ const signal = StyleSheet.create({
     elevation: 5,
   },
   warning: { backgroundColor: '#B45309' },
-  info: { backgroundColor: '#FFFFFF' },
-  title: { fontSize: 16, fontWeight: '800', color: INK },
-  body: { fontSize: 14, lineHeight: 20, color: MUTED_INK },
+  info: { backgroundColor: t.surface },
+  title: { fontSize: 16, fontWeight: '800', color: t.ink },
+  body: { fontSize: 14, lineHeight: 20, color: t.muted },
   light: { color: '#FFFFFF' },
 });
