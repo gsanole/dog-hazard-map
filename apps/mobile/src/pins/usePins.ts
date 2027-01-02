@@ -85,9 +85,11 @@ export function usePins(onChange: () => void = () => {}) {
       pick: RadialPick,
       latest: Coordinates | null,
       press: { latitude: number; longitude: number } | null,
+      /** A spot picked by hand (Log here › Change); wins over GPS and counts as exact. */
+      chosen: { latitude: number; longitude: number } | null = null,
     ) => {
       const now = services.now();
-      const location = choosePinLocation({ latest, press, now });
+      const location = choosePinLocation({ latest, press, chosen, now });
       if (!location) return null;
 
       let saved: JustSaved;

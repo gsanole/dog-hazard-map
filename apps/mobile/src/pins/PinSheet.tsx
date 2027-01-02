@@ -131,31 +131,38 @@ export function MoveBar({
   topInset,
   onCancel,
   onPlace,
+  hint = 'Drag the map to line up the pin',
+  title = `Moving: ${label}`,
+  placeLabel = 'Put it here',
 }: {
   label: string;
   bottomInset: number;
   topInset: number;
   onCancel: () => void;
   onPlace: () => void;
+  /** The same screen also picks a spot for Log here; these change its words. */
+  hint?: string;
+  title?: string;
+  placeLabel?: string;
 }) {
   return (
     <>
       <View style={[styles.moveHint, { top: topInset + 16 }]} pointerEvents="none">
-        <Text style={styles.moveHintText}>Drag the map to line up the pin</Text>
+        <Text style={styles.moveHintText}>{hint}</Text>
       </View>
       <View style={styles.crosshair} pointerEvents="none">
         <View style={styles.crossPin} />
         <View style={styles.crossStem} />
       </View>
       <View style={[styles.sheet, { paddingBottom: bottomInset + 24 }]}>
-        <Text style={styles.title}>{`Moving: ${label}`}</Text>
+        <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>The pin stays in the centre while the map moves under it.</Text>
         <View style={styles.row}>
           <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel" style={[styles.button, styles.cancel]}>
             <Text style={styles.buttonText}>Cancel</Text>
           </Pressable>
-          <Pressable onPress={onPlace} accessibilityRole="button" accessibilityLabel="Put it here" style={[styles.button, styles.primary]}>
-            <Text style={[styles.buttonText, styles.primaryText]}>Put it here</Text>
+          <Pressable onPress={onPlace} accessibilityRole="button" accessibilityLabel={placeLabel} style={[styles.button, styles.primary]}>
+            <Text style={[styles.buttonText, styles.primaryText]}>{placeLabel}</Text>
           </Pressable>
         </View>
       </View>

@@ -11,6 +11,8 @@ export interface PlacementInput {
   latest: Coordinates | null;
   /** Where your thumb pressed on the map, as a map coordinate, if known. */
   press: { latitude: number; longitude: number } | null;
+  /** A spot picked by hand (Log here › Change). It wins, and counts as exact. */
+  chosen?: { latitude: number; longitude: number } | null;
   now: number;
 }
 
@@ -19,7 +21,10 @@ export interface PlacementInput {
  * press point; otherwise an old fix. Anything but a fresh, accurate fix is
  * marked approximate. Returns null only when there is nothing to go on.
  */
-export function choosePinLocation({ latest, press, now }: PlacementInput): PinLocation | null {
+export function choosePinLocation({ latest, press, chosen = null, now }: PlacementInput): PinLocation | null {
+  if (chosen) {
+    return { latitude: chosen.latitude, longitude: chosen.longitude, accuracyMeters: null, approximate: false };
+  }
   if (latest && now - latest.timestamp <= MAX_FIX_AGE_MS) {
     return {
       latitude: latest.latitude,

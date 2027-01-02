@@ -61,4 +61,13 @@ describe('choosePinLocation', () => {
   it('gives up only when there is nothing to go on', () => {
     expect(choosePinLocation({ latest: null, press: null, now })).toBeNull();
   });
+
+  it('a spot picked by hand wins, and counts as exact', () => {
+    expect(choosePinLocation({ latest: fix(1_000), press, chosen: { latitude: 2, longitude: 3 }, now })).toEqual({
+      latitude: 2,
+      longitude: 3,
+      accuracyMeters: null,
+      approximate: false,
+    });
+  });
 });
