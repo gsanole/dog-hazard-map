@@ -99,12 +99,12 @@ export function usePins(onChange: () => void = () => {}) {
         const report = reportAggression({ pins: pinsRef.current, location, id, now });
         const record = { kind: 'pin' as const, pin: report.pin };
         if (report.kind === 'new') {
-          setPins((current) => [...current, report.pin]);
           await services.pins.save(report.pin);
+          setPins((current) => [...current, report.pin]);
           saved = { record, savedAt: now };
         } else if (report.kind === 'raised') {
-          setPins((current) => replaceById(current, report.pin));
           await services.pins.save(report.pin);
+          setPins((current) => replaceById(current, report.pin));
           saved = { record, savedAt: now, effect: 'raised', affected: report.pin, previous: report.previous };
         } else {
           // No pin was made, so the log takes its id.
@@ -116,8 +116,8 @@ export function usePins(onChange: () => void = () => {}) {
         const record = recordFromPick({ pick, location, id: services.newId(), now });
         saved = { record, savedAt: now };
         if (record.kind === 'pin') {
-          setPins((current) => [...current, record.pin]);
           await services.pins.save(record.pin);
+          setPins((current) => [...current, record.pin]);
         } else {
           await services.behaviorLogs.save(record.log);
           // A counting behavior refreshes or revives the nearest pin (AC-B4, AC-G4).
