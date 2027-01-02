@@ -2,6 +2,8 @@ import { forwardRef, useImperativeHandle, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import type { Point, Region } from '@dog-hazard-map/core';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 export interface MapPin {
   id: string;
@@ -52,6 +54,8 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
   ref,
 ) {
   const map = useRef<MapView>(null);
+  const styles = useThemedStyles(makeStyles);
+  const t = useTheme();
 
   useImperativeHandle(ref, () => ({
     async coordinateAt(point) {
@@ -71,6 +75,7 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
     <MapView
       ref={map}
       testID="map"
+      userInterfaceStyle={t.scheme}
       accessibilityLabel="Map"
       accessibilityHint="Press and hold to log what you found, or use the Log here button."
       style={StyleSheet.absoluteFill}
@@ -121,13 +126,14 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
 /** How see-through a ghost is. */
 const GHOST_OPACITY = 0.4;
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   pin: {
     width: 26,
     height: 26,
     borderRadius: 13,
     borderWidth: 3,
-    borderColor: '#FFFFFF',
+    borderColor: t.pinOutline,
     shadowColor: '#000',
     shadowOpacity: 0.3,
     shadowRadius: 3,
@@ -139,7 +145,7 @@ const styles = StyleSheet.create({
     height: 14,
     borderRadius: 7,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
-    backgroundColor: '#16A34A',
+    borderColor: t.pinOutline,
+    backgroundColor: t.category.behavior,
   },
 });

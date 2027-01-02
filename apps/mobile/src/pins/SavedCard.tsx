@@ -4,6 +4,8 @@ import { QUICK_UNDO_MS, RADIAL_CATEGORIES, expiryLabel, quickUndoRemaining } fro
 import { useServices } from '../services/AppServices';
 import { INK, MUTED_INK } from '../theme/colors';
 import type { JustSaved } from './usePins';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 /** The card after saving: what was saved, and a big Undo that counts down 5 seconds. */
 export function SavedCard({
@@ -17,6 +19,7 @@ export function SavedCard({
   onAddPhoto: (source: 'camera' | 'library') => void;
   bottomInset: number;
 }) {
+  const styles = useThemedStyles(makeStyles);
   const { now } = useServices();
   const [remaining, setRemaining] = useState(() => quickUndoRemaining(saved.savedAt, now()));
 
@@ -100,14 +103,15 @@ export function SavedCard({
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   card: {
     position: 'absolute',
     left: 16,
     right: 16,
     padding: 16,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     shadowColor: '#000',
     shadowOpacity: 0.15,
     shadowRadius: 12,
@@ -115,28 +119,28 @@ const styles = StyleSheet.create({
     elevation: 4,
     gap: 4,
   },
-  title: { fontSize: 17, fontWeight: '700', color: INK },
-  details: { fontSize: 13, color: MUTED_INK, marginBottom: 10 },
+  title: { fontSize: 17, fontWeight: '700', color: t.ink },
+  details: { fontSize: 13, color: t.muted, marginBottom: 10 },
   undo: {
     height: 60,
     borderRadius: 16,
-    backgroundColor: INK,
+    backgroundColor: t.primary,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  undoText: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
+  undoText: { color: t.onPrimary, fontSize: 18, fontWeight: '700' },
   photoRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
   photoButton: {
     flex: 1,
     height: 48,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: INK,
+    borderColor: t.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  photoText: { color: INK, fontSize: 16, fontWeight: '600' },
-  photoAdded: { marginTop: 10, textAlign: 'center', fontSize: 15, fontWeight: '600', color: '#15803D' },
+  photoText: { color: t.ink, fontSize: 16, fontWeight: '600' },
+  photoAdded: { marginTop: 10, textAlign: 'center', fontSize: 15, fontWeight: '600', color: t.success },
   bar: { position: 'absolute', left: 0, bottom: 0, height: 5, backgroundColor: '#A78BFA' },
 });

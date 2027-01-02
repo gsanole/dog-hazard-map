@@ -9,12 +9,16 @@ import {
 } from '@dog-hazard-map/core';
 import { CATEGORY_COLORS, INK } from '../theme/colors';
 import { polar, wedgePath } from './wedgePath';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 const LABEL_WIDTH = 96;
 const LABEL_HEIGHT = 48;
 
 /** Draws the open radial menu. Touches pass through; the gesture lives on the map. */
 export function RadialMenuOverlay({ state }: { state: RadialState }) {
+  const t = useTheme();
+  const styles = useThemedStyles(makeStyles);
   if (state.phase === 'closed') return null;
 
   const count = wedgeCount(state);
@@ -23,7 +27,7 @@ export function RadialMenuOverlay({ state }: { state: RadialState }) {
 
   const wedges = Array.from({ length: count }, (_, i) => {
     const cat = category ?? RADIAL_CATEGORIES[i];
-    const color = CATEGORY_COLORS[cat.id];
+    const color = t.category[cat.id];
     const isHighlighted = state.highlighted === i;
     const disabled = !category && !cat.enabled;
     const label = category ? category.options[i].label : cat.label;
@@ -44,7 +48,7 @@ export function RadialMenuOverlay({ state }: { state: RadialState }) {
       <View style={[StyleSheet.absoluteFill, styles.dim]} />
 
       <View style={[styles.header, { top: state.center.y - RING_OUTER_RADIUS - 58 }]}>
-        <View style={[styles.chip, { backgroundColor: category ? CATEGORY_COLORS[category.id] : INK }]}>
+        <View style={[styles.chip, { backgroundColor: category ? t.category[category.id] : t.primary }]}>
           <Text style={styles.chipText}>{category ? category.label : 'Log'}</Text>
         </View>
         <Text style={styles.title}>{title}</Text>
@@ -58,9 +62,9 @@ export function RadialMenuOverlay({ state }: { state: RadialState }) {
             <Path
               key={`w${w.i}`}
               d={d}
-              fill={solid ? (w.isHighlighted ? w.color : '#FFFFFF') : w.color}
+              fill={solid ? (w.isHighlighted ? w.color : t.surface) : w.color}
               opacity={solid ? 1 : w.disabled ? 0.7 : 0.38}
-              stroke={w.isHighlighted || solid ? '#FFFFFF' : w.color}
+              stroke={w.isHighlighted || solid ? t.pinOutline : w.color}
               strokeWidth={w.isHighlighted ? 4 : 10}
               strokeLinejoin="round"
             />
@@ -93,7 +97,7 @@ export function RadialMenuOverlay({ state }: { state: RadialState }) {
             key={`l${w.i}`}
             style={[styles.label, { left: p.x - LABEL_WIDTH / 2, top: p.y - LABEL_HEIGHT / 2 }]}
           >
-            <Text style={[styles.labelText, { color: onColour ? '#FFFFFF' : INK }]}>{w.label}</Text>
+            <Text style={[styles.labelText, { color: onColour ? '#FFFFFF' : t.ink }]}>{w.label}</Text>
             {w.sub && <Text style={styles.subText}>{w.sub}</Text>}
           </View>
         );
@@ -102,7 +106,8 @@ export function RadialMenuOverlay({ state }: { state: RadialState }) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   dim: { backgroundColor: 'rgba(15,23,42,0.58)' },
   header: { position: 'absolute', left: 0, right: 0, alignItems: 'center', gap: 8 },
   chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14 },
@@ -114,7 +119,7 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: t.pinOutline,
     backgroundColor: 'rgba(255,255,255,0.2)',
   },
   centreWaiting: { backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 3 },

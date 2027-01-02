@@ -3,6 +3,8 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { pinFacts, type Pin } from '@dog-hazard-map/core';
 import { useServices } from '../services/AppServices';
 import { INK, MUTED_INK, pinColor } from '../theme/colors';
+import { useTheme, useThemedStyles } from '../theme/useTheme';
+import type { Palette } from '../theme/palette';
 
 type PhotoSource = { uri: string; headers?: Record<string, string> };
 
@@ -28,6 +30,8 @@ export function PinSheet({
   onAddPhoto: (source: 'camera' | 'library') => Promise<boolean>;
   onRemovePhoto: () => Promise<void>;
 }) {
+  const styles = useThemedStyles(makeStyles);
+  const t = useTheme();
   const { now, photoSource } = useServices();
   const facts = pinFacts(pin, now(), dialFt);
   const [photo, setPhoto] = useState<PhotoSource | null>(null);
@@ -61,7 +65,7 @@ export function PinSheet({
     <View style={[styles.sheet, { paddingBottom: bottomInset + 24 }]}>
       <View style={styles.grip} />
       <View style={styles.header}>
-        <View style={[styles.badge, { backgroundColor: pinColor(pin), opacity: isGhost ? 0.4 : 1 }]}>
+        <View style={[styles.badge, { backgroundColor: pinColor(pin, t), opacity: isGhost ? 0.4 : 1 }]}>
           {isAggressive && <Text style={styles.badgeText}>{pin.aggressionLevel}</Text>}
         </View>
         <View style={styles.headerText}>
@@ -145,6 +149,7 @@ export function MoveBar({
   title?: string;
   placeLabel?: string;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <>
       <View style={[styles.moveHint, { top: topInset + 16 }]} pointerEvents="none">
@@ -182,6 +187,7 @@ export function SaveFailedCard({
   onDismiss: () => void;
   onRetry: () => void;
 }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.sheet, { paddingBottom: bottomInset + 24 }]} accessibilityRole="alert">
       <View style={styles.header}>
@@ -215,6 +221,7 @@ export function SaveFailedCard({
 
 /** Shown when there are no pins at all. */
 export function EmptyMapCard({ topInset }: { topInset: number }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.empty, { top: topInset + 80 }]} pointerEvents="none">
       <Text style={styles.emptyTitle}>No pins yet</Text>
@@ -224,6 +231,7 @@ export function EmptyMapCard({ topInset }: { topInset: number }) {
 }
 
 function Button({ label, onPress, danger = false }: { label: string; onPress: () => void; danger?: boolean }) {
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
       onPress={() => {
@@ -238,13 +246,14 @@ function Button({ label, onPress, danger = false }: { label: string; onPress: ()
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (t: Palette) =>
+  StyleSheet.create({
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
@@ -256,45 +265,45 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -6 },
     elevation: 8,
   },
-  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: '#CBD5E1' },
+  grip: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.line },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   badge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   badgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
-  errorBadge: { backgroundColor: '#FEE2E2' },
-  errorMark: { color: '#B91C1C', fontWeight: '900', fontSize: 20 },
+  errorBadge: { backgroundColor: t.dangerBg },
+  errorMark: { color: t.danger, fontWeight: '900', fontSize: 20 },
   headerText: { flex: 1, gap: 2 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: INK },
-  subtitle: { fontSize: 14, color: MUTED_INK },
-  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#F1F5F9', alignItems: 'center', justifyContent: 'center' },
-  closeText: { fontSize: 16, fontWeight: '700', color: INK },
-  facts: { gap: 8, padding: 14, borderRadius: 14, backgroundColor: '#F8FAFC' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '800', color: t.ink },
+  subtitle: { fontSize: 14, color: t.muted },
+  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: t.raised, alignItems: 'center', justifyContent: 'center' },
+  closeText: { fontSize: 16, fontWeight: '700', color: t.ink },
+  facts: { gap: 8, padding: 14, borderRadius: 14, backgroundColor: t.raised },
   factRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
-  factLabel: { fontSize: 15, color: MUTED_INK },
-  factValue: { fontSize: 15, fontWeight: '600', color: INK, textAlign: 'right', flexShrink: 1 },
-  note: { fontSize: 14, lineHeight: 20, color: MUTED_INK },
-  warn: { fontSize: 14, fontWeight: '600', color: '#B45309' },
-  photo: { height: 160, borderRadius: 14, backgroundColor: '#F1F5F9' },
-  added: { fontSize: 15, fontWeight: '600', color: '#15803D', textAlign: 'center' },
+  factLabel: { fontSize: 15, color: t.muted },
+  factValue: { fontSize: 15, fontWeight: '600', color: t.ink, textAlign: 'right', flexShrink: 1 },
+  note: { fontSize: 14, lineHeight: 20, color: t.muted },
+  warn: { fontSize: 14, fontWeight: '600', color: t.warningText },
+  photo: { height: 160, borderRadius: 14, backgroundColor: t.raised },
+  added: { fontSize: 15, fontWeight: '600', color: t.success, textAlign: 'center' },
   row: { flexDirection: 'row', gap: 12 },
   button: {
     flex: 1,
     height: 52,
     borderRadius: 14,
     borderWidth: 1.5,
-    borderColor: '#CBD5E1',
+    borderColor: t.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  buttonText: { fontSize: 15, fontWeight: '600', color: INK },
-  danger: { borderColor: '#FCA5A5' },
-  dangerText: { color: '#B91C1C' },
+  buttonText: { fontSize: 15, fontWeight: '600', color: t.ink },
+  danger: { borderColor: t.dangerLine },
+  dangerText: { color: t.danger },
   cancel: { flex: 0, width: 110 },
-  primary: { backgroundColor: INK, borderColor: INK },
-  primaryText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  primary: { backgroundColor: t.primary, borderColor: t.ink },
+  primaryText: { color: t.onPrimary, fontSize: 17, fontWeight: '700' },
   moveHint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   moveHintText: {
-    backgroundColor: INK,
-    color: '#FFFFFF',
+    backgroundColor: t.primary,
+    color: t.onPrimary,
     fontSize: 14,
     fontWeight: '600',
     paddingHorizontal: 16,
@@ -303,15 +312,15 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   crosshair: { position: 'absolute', left: '50%', top: '50%', marginLeft: -18, marginTop: -64, alignItems: 'center' },
-  crossPin: { width: 36, height: 36, borderRadius: 18, backgroundColor: '#7C3AED', borderWidth: 4, borderColor: '#FFFFFF' },
-  crossStem: { width: 3, height: 28, backgroundColor: INK, borderRadius: 2 },
+  crossPin: { width: 36, height: 36, borderRadius: 18, backgroundColor: t.category.hazard, borderWidth: 4, borderColor: t.pinOutline },
+  crossStem: { width: 3, height: 28, backgroundColor: t.primary, borderRadius: 2 },
   empty: {
     position: 'absolute',
     left: 24,
     right: 24,
     padding: 20,
     borderRadius: 20,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.surface,
     alignItems: 'center',
     gap: 8,
     shadowColor: '#000',
@@ -320,6 +329,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 6 },
     elevation: 6,
   },
-  emptyTitle: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: INK },
-  emptyBody: { fontSize: 15, lineHeight: 22, color: '#334155', textAlign: 'center' },
+  emptyTitle: { fontSize: 20, lineHeight: 26, fontWeight: '800', color: t.ink },
+  emptyBody: { fontSize: 15, lineHeight: 22, color: t.body, textAlign: 'center' },
 });

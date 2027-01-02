@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { render } from '@testing-library/react-native';
 import { AppServicesProvider, type AppServices } from '../services/AppServices';
+import { ThemeProvider } from '../theme/useTheme';
 import {
   InMemoryBehaviorLogRepository,
   InMemoryPhotoDeletionQueue,
@@ -48,7 +49,9 @@ export async function renderScreen(ui: ReactElement, services: Partial<AppServic
   const all = testServices(services);
   const result = await render(
     <GestureHandlerRootView style={StyleSheet.absoluteFill}>
-      <AppServicesProvider services={all}>{ui}</AppServicesProvider>
+      <ThemeProvider>
+        <AppServicesProvider services={all}>{ui}</AppServicesProvider>
+      </ThemeProvider>
     </GestureHandlerRootView>,
   );
   return { ...result, services: all };
