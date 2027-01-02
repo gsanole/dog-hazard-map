@@ -16,6 +16,7 @@ import { DogLogButton, DogLogFilters } from '../behavior/BehaviorLayerControls';
 import { useBehaviorLayer } from '../behavior/useBehaviorLayer';
 import { SettingsButton, SettingsPanel } from '../settings/SettingsPanel';
 import { useSettings } from '../settings/useSettings';
+import { useServices } from '../services/AppServices';
 import { useSync } from '../sync/useSync';
 import { HeadsUpBanner, WalkButton } from '../walk/WalkControls';
 import { useWalkMode } from '../walk/useWalkMode';
@@ -28,6 +29,7 @@ export default function HomeScreen() {
   const firstLaunch = useOnboarding();
   const { permission, position, isFresh } = useUserLocation(firstLaunch.locationAllowed);
   const insets = useSafeAreaInsets();
+  const services = useServices();
   const map = useRef<MapLayerHandle>(null);
   const window = useWindowDimensions();
   // The pin sheet, and move mode for the pin it shows.
@@ -186,6 +188,12 @@ export default function HomeScreen() {
         onStep={prefs.stepDistance}
         onType={prefs.setAlertType}
         onClose={() => setSettingsOpen(false)}
+        onDeleteAll={async () => {
+          await services.account.deleteAllData();
+          setSelectedId(null);
+          reload();
+          setLogsVersion((v) => v + 1);
+        }}
       />
 
       <RadialMenuOverlay state={menu} />

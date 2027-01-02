@@ -196,3 +196,14 @@ export function sqlitePhotoDeletionQueue(db: Promise<SQLiteDatabase>): PhotoDele
     },
   };
 }
+
+/** Empties every table of the user's data on this phone (Delete my data). Settings stay. */
+export async function wipeLocalData(db: Promise<SQLiteDatabase>): Promise<void> {
+  await (await db).execAsync(`
+    DELETE FROM pins;
+    DELETE FROM behavior_logs;
+    DELETE FROM photo_uploads;
+    DELETE FROM photo_deletions;
+    DELETE FROM sync_cursors;
+  `);
+}

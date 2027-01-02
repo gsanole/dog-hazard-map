@@ -34,6 +34,8 @@ export interface StoredSession {
 export interface SessionStore {
   load(): Promise<StoredSession | null>;
   save(session: StoredSession): Promise<void>;
+  /** Forgets the sign-in (after the account is deleted). */
+  clear(): Promise<void>;
 }
 
 /** Refresh a session this close to expiring rather than risk it failing mid-sync. */
@@ -71,6 +73,7 @@ export function createSupabaseRemote({
     reportProblem(problem: ProblemReport): Promise<void>;
     photoSource(path: string): Promise<{ uri: string; headers: Record<string, string> }>;
     remove(path: string): Promise<void>;
+    deleteMyData(): Promise<void>;
   } {
   let session: StoredSession | null = null;
 
@@ -160,6 +163,19 @@ export function createSupabaseRemote({
         const refused = e instanceof HttpError && e.status < 500 && !TEMPORARY_STATUSES.has(e.status);
         throw new PhotoUploadError(refused ? 'rejected' : 'network', String(e instanceof Error ? e.message : e));
       }
+    },
+
+    /**
+     * Deletes this account on the server: its photos, then the account, which
+     * takes its pins, dog log and reports with it. Then the phone forgets the
+     * sign-in; the next sync starts a fresh anonymous account.
+     */
+    async deleteMyData() {
+      const saved = session ?? (await sessions.load());
+      if (!saved) return; // never signed in: nothing on the server
+      await rest('/functions/v1/delete-my-data', { method: 'POST', body: {} });
+      session = null;
+      await sessions.clear();
     },
 
     /** Deletes a photo file. One that's already gone counts as deleted. */

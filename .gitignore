@@ -5,3 +5,6 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Supabase command-line scratch files
+supabase/.temp/

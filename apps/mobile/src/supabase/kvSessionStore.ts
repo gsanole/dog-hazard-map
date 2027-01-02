@@ -12,4 +12,7 @@ export const kvSessionStore: SessionStore = {
   async save(session) {
     await Storage.setItem(KEY, JSON.stringify(session));
   },
+  async clear() {
+    await Storage.removeItem(KEY);
+  },
 };

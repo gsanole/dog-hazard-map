@@ -16,6 +16,7 @@ import {
   sqlitePhotoDeletionQueue,
   sqlitePhotoQueue,
   sqlitePinRepository,
+  wipeLocalData,
 } from '../storage/sqliteRepositories';
 import { kvSessionStore } from '../supabase/kvSessionStore';
 import { createSupabaseRemote } from '../supabase/supabaseRemote';
@@ -52,6 +53,13 @@ export function createRealServices(): AppServices {
     camera: expoCamera,
     photoQueue,
     photoDeletions,
+    account: {
+      // Server first: if that fails, nothing is deleted anywhere and it can be tried again.
+      async deleteAllData() {
+        if (remote) await remote.deleteMyData();
+        await wipeLocalData(db);
+      },
+    },
     async photoSource(pin) {
       // A photo not uploaded yet is still on the phone.
       const waiting = (await photoQueue.list()).find((p) => p.pinId === pin.id);

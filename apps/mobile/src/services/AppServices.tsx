@@ -56,6 +56,8 @@ export interface AppServices {
   camera: PhotoCamera;
   /** Where to load a pin's photo from: the copy on the phone, else the uploaded one. null = none. */
   photoSource(pin: Pin): Promise<{ uri: string; headers?: Record<string, string> } | null>;
+  /** Delete my data: everything on the server and this phone. Throws if the server couldn't. */
+  account: { deleteAllData(): Promise<void> };
   /** Photo files to delete from storage. */
   photoDeletions: PhotoDeletionQueue;
   /** Photos waiting to upload. */
