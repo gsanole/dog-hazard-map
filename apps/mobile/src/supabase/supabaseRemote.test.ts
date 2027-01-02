@@ -58,6 +58,9 @@ function memorySessionStore(initial: StoredSession | null = null): SessionStore 
     async save(s) {
       this.value = s;
     },
+    async clear() {
+      this.value = null;
+    },
   };
 }
 
@@ -398,5 +401,38 @@ describe('deleting a photo', () => {
     fetch.mockReturnValueOnce(reply(503, { message: 'unavailable' }));
 
     await expect(remote.remove('user-1/p1.jpg')).rejects.toThrow(/503/);
+  });
+});
+
+describe('deleting all my data', () => {
+  it('asks the server to delete this account and its photos', async () => {
+    const { fetch, remote, sessions } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(200, { deleted: true, photos: 2 }));
+
+    await remote.deleteMyData();
+
+    const [url, init] = fetch.mock.calls[0];
+    expect(url).toBe(`${URL}/functions/v1/delete-my-data`);
+    expect(init.method).toBe('POST');
+    expect(init.headers.Authorization).toBe('Bearer access-1');
+    expect(init.headers.apikey).toBe(KEY);
+    // The account is gone, so the phone forgets its sign-in too.
+    expect(sessions.value).toBeNull();
+  });
+
+  it('has nothing to delete on the server if this phone never signed in', async () => {
+    const { fetch, remote } = setup();
+
+    await remote.deleteMyData();
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('fails loudly, keeping the sign-in, if the server could not delete', async () => {
+    const { fetch, remote, sessions } = setup({ session: validSession });
+    fetch.mockReturnValueOnce(reply(500, 'Delete failed'));
+
+    await expect(remote.deleteMyData()).rejects.toThrow(/500/);
+    expect(sessions.value).not.toBeNull();
   });
 });

@@ -1,4 +1,5 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ALERT_DISTANCE_MAX_FT, ALERT_DISTANCE_MIN_FT, ALERT_TYPES, type AlertType, type Settings } from '@dog-hazard-map/core';
 import { INK, MUTED_INK } from '../theme/colors';
 
@@ -25,6 +26,7 @@ export function SettingsPanel({
   onStep,
   onType,
   onClose,
+  onDeleteAll,
 }: {
   visible: boolean;
   settings: Settings;
@@ -32,10 +34,26 @@ export function SettingsPanel({
   onStep: (direction: 1 | -1) => void;
   onType: (type: AlertType) => void;
   onClose: () => void;
+  /** Deletes everything on the server and the phone. Throws if it couldn't. */
+  onDeleteAll: () => Promise<void>;
 }) {
   const ft = settings.alertDistanceFt;
+  const [deleteStep, setDeleteStep] = useState<'idle' | 'confirm' | 'working' | 'done' | 'failed'>('idle');
+  const close = () => {
+    setDeleteStep('idle');
+    onClose();
+  };
+  const deleteAll = async () => {
+    setDeleteStep('working');
+    try {
+      await onDeleteAll();
+      setDeleteStep('done');
+    } catch {
+      setDeleteStep('failed');
+    }
+  };
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <Text style={styles.title} accessibilityRole="header">
@@ -90,7 +108,52 @@ export function SettingsPanel({
             </Text>
           )}
 
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Done" style={styles.done}>
+          <View style={styles.dangerZone}>
+            {deleteStep === 'idle' && (
+              <Pressable
+                onPress={() => setDeleteStep('confirm')}
+                accessibilityRole="button"
+                accessibilityLabel="Delete my data"
+                style={styles.deleteButton}
+              >
+                <Text style={styles.deleteText}>Delete my data</Text>
+              </Pressable>
+            )}
+            {deleteStep === 'confirm' && (
+              <>
+                <Text style={styles.confirmText}>
+                  This deletes all your pins, dog log and photos, on this phone and on the server. It can't be undone.
+                </Text>
+                <View style={styles.types}>
+                  <Pressable
+                    onPress={() => setDeleteStep('idle')}
+                    accessibilityRole="button"
+                    accessibilityLabel="Cancel"
+                    style={styles.type}
+                  >
+                    <Text style={styles.typeText}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={deleteAll}
+                    accessibilityRole="button"
+                    accessibilityLabel="Delete everything"
+                    style={[styles.type, styles.deleteConfirm]}
+                  >
+                    <Text style={[styles.typeText, styles.typeTextOn]}>Delete everything</Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
+            {deleteStep === 'working' && <ActivityIndicator accessibilityLabel="Deleting" />}
+            {deleteStep === 'done' && <Text style={styles.doneNote}>All your data was deleted.</Text>}
+            {deleteStep === 'failed' && (
+              <Text style={styles.warning}>
+                Couldn't delete right now. Nothing was deleted; try again when you have signal.
+              </Text>
+            )}
+          </View>
+
+          <Pressable onPress={close} accessibilityRole="button" accessibilityLabel="Done" style={styles.done}>
             <Text style={styles.doneText}>Done</Text>
           </Pressable>
         </View>
@@ -133,6 +196,12 @@ const styles = StyleSheet.create({
   typeText: { fontSize: 16, fontWeight: '600', color: INK },
   typeTextOn: { color: '#FFFFFF' },
   warning: { fontSize: 14, color: '#B45309' },
+  dangerZone: { marginTop: 12, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#E2E8F0', gap: 10 },
+  deleteButton: { height: 48, borderRadius: 14, borderWidth: 1.5, borderColor: '#FCA5A5', alignItems: 'center', justifyContent: 'center' },
+  deleteText: { fontSize: 16, fontWeight: '600', color: '#B91C1C' },
+  confirmText: { fontSize: 15, lineHeight: 22, color: INK },
+  deleteConfirm: { backgroundColor: '#B91C1C', borderColor: '#B91C1C' },
+  doneNote: { fontSize: 15, fontWeight: '600', color: '#15803D' },
   done: { marginTop: 12, height: 52, borderRadius: 16, backgroundColor: INK, alignItems: 'center', justifyContent: 'center' },
   doneText: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
 });

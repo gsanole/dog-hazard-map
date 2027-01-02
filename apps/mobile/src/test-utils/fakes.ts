@@ -163,3 +163,12 @@ export class InMemoryPhotoDeletionQueue {
     this.items.delete(path);
   });
 }
+
+/** Stands in for deleting everything on the server and the phone. */
+export function fakeAccount(fails = false) {
+  return {
+    deleteAllData: jest.fn(async () => {
+      if (fails) throw new Error('offline');
+    }),
+  };
+}
