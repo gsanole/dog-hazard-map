@@ -7,6 +7,7 @@ import { useUserLocation } from '../location/useUserLocation';
 import { FirstLaunch } from '../onboarding/FirstLaunch';
 import { useOnboarding } from '../onboarding/useOnboarding';
 import { MapLayer, type MapLayerHandle } from '../map/MapLayer';
+import { LogHereButton, LogSheet } from '../log/LogSheet';
 import { EmptyMapCard, MoveBar, PinSheet } from '../pins/PinSheet';
 import { SavedCard } from '../pins/SavedCard';
 import { usePins } from '../pins/usePins';
@@ -35,6 +36,10 @@ export default function HomeScreen() {
   // The pin sheet, and move mode for the pin it shows.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
+  // Log here: the sheet, the spot picked on the map (null = your location), and spot-picking mode.
+  const [logOpen, setLogOpen] = useState(false);
+  const [logSpot, setLogSpot] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [pickingSpot, setPickingSpot] = useState(false);
   // Sync needs usePins' reload, and usePins needs sync's request; refs join them.
   const requestSync = useRef<() => void>(() => {});
   // Bumped on every local change and sync, so the dog log re-reads.
@@ -75,6 +80,30 @@ export default function HomeScreen() {
   const { gesture, state: menu } = useRadialMenu(onPick);
 
   const selectedPin = selectedId ? pins.find((p) => p.id === selectedId) ?? null : null;
+
+  /** Log here. With no location to log at, it starts by picking the spot. */
+  const openLog = () => {
+    setSelectedId(null);
+    setLogSpot(null);
+    setLogOpen(true);
+    setPickingSpot(permission !== 'granted' || !position);
+  };
+  const closeLog = () => {
+    setLogOpen(false);
+    setPickingSpot(false);
+    setLogSpot(null);
+  };
+  const useCenterAsSpot = async () => {
+    const spot = await map.current?.coordinateAt({ x: window.width / 2, y: window.height / 2 });
+    if (spot) setLogSpot(spot);
+    setPickingSpot(false);
+  };
+  const logPick = async (pick: RadialPick) => {
+    const chosen = logSpot;
+    closeLog();
+    const record = await save(pick, latest.current, null, chosen);
+    if (record) walk.noteLog(record.kind === 'pin' ? record.pin : record.log);
+  };
 
   /** Move mode's "Put it here": the pin goes to whatever is in the middle of the map. */
   const placeMovedPin = async () => {
@@ -173,8 +202,9 @@ export default function HomeScreen() {
         <DogLogFilters filter={dogLog.filter} onRange={dogLog.setRange} onType={dogLog.toggleType} topInset={insets.top} />
       )}
 
-      {!justSaved && menu.phase === 'closed' && !selectedPin && (
+      {!justSaved && menu.phase === 'closed' && !selectedPin && !logOpen && (
         <>
+          <LogHereButton onPress={openLog} bottomInset={insets.bottom} />
           <WalkButton walking={walk.walking} onStart={walk.start} onStop={walk.stop} bottomInset={insets.bottom} />
           <DogLogButton shown={dogLog.shown} onPress={dogLog.toggle} bottomInset={insets.bottom} />
         </>
@@ -231,6 +261,32 @@ export default function HomeScreen() {
           bottomInset={insets.bottom}
           onCancel={() => setMoving(false)}
           onPlace={placeMovedPin}
+        />
+      )}
+
+      {logOpen && !pickingSpot && (
+        <LogSheet
+          bottomInset={insets.bottom}
+          spotChosen={logSpot !== null}
+          onChangeWhere={() => setPickingSpot(true)}
+          onPick={logPick}
+          onClose={closeLog}
+        />
+      )}
+      {logOpen && pickingSpot && (
+        <MoveBar
+          label=""
+          title="Choose where it is"
+          hint="Drag the map to the spot"
+          placeLabel="Use this spot"
+          topInset={insets.top}
+          bottomInset={insets.bottom}
+          onCancel={() => {
+            // With nowhere else to log, cancelling closes Log here.
+            if (logSpot || (permission === 'granted' && position)) setPickingSpot(false);
+            else closeLog();
+          }}
+          onPlace={useCenterAsSpot}
         />
       )}
 

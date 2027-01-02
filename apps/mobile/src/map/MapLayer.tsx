@@ -71,6 +71,8 @@ export const MapLayer = forwardRef<MapLayerHandle, MapLayerProps>(function MapLa
     <MapView
       ref={map}
       testID="map"
+      accessibilityLabel="Map"
+      accessibilityHint="Press and hold to log what you found, or use the Log here button."
       style={StyleSheet.absoluteFill}
       region={region}
       showsUserLocation={showsUserLocation}
